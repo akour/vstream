@@ -1,7 +1,7 @@
 import { allChannelLevels, captureMonitorMix, pushRemoteMic, startAudio } from './audio';
 import { TAG_EDIT, TAG_MIC, TAG_MONITOR, TAG_PROGRAM, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
 import { programCanvas, setEngineIdle } from './engine';
-import { allMediaStatuses, reloadMedia, startMediaSync } from './mediaSources';
+import { allMediaStatuses, reloadMedia, setMediaPaused, startMediaSync } from './mediaSources';
 import { BUSY_STATES, onOutputStatus, outputStatusNow, rejoinIfLive, startOutput, stopOutput } from './output';
 import { allPluginStatuses, reloadPlugin, setPluginsPaused, startPluginSync } from './plugins';
 import { renderFrame } from './renderer';
@@ -20,11 +20,14 @@ const PREVIEW_MS = 100; // 10 pictures a second for the studio windows
 let watchers = 0;
 let editSceneId = '';
 
+let settled = false; // don't idle before a running stream had the chance to be picked up again
 function updateIdle() {
+  if (!settled) return;
   // Nothing to draw for: no window watching, and no stream or recording running.
   const idle = watchers === 0 && !BUSY_STATES.includes(outputStatusNow().state);
   setEngineIdle(idle);
   setPluginsPaused(idle);
+  setMediaPaused(idle);
 }
 
 /** Small JPEG of a canvas (or of a scene drawn for the occasion). */
@@ -143,5 +146,6 @@ export async function runEngine() {
     const s = await fetch('/api/settings').then((r) => r.json());
     await rejoinIfLive({ micDeviceId: null, quality: s.quality || 1280 });
   } catch { /* nothing to rejoin */ }
+  settled = true;
   updateIdle();
 }

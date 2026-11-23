@@ -184,9 +184,17 @@ export function reloadMedia(id: string) {
   notify();
 }
 
+/** Engine with nothing to draw for (no window open, nothing streaming): stop all media (restarted when needed). */
+let paused = false;
+export function setMediaPaused(on: boolean) {
+  if (paused === on) return;
+  paused = on;
+  if (getState().loaded) sync();
+}
+
 function sync() {
   const live = new Map<string, MediaLayer>();
-  for (const sc of getState().project.scenes) for (const l of sc.layers) if (l.type === 'media') live.set(l.id, l);
+  if (!paused) for (const sc of getState().project.scenes) for (const l of sc.layers) if (l.type === 'media') live.set(l.id, l);
   for (const [id, l] of live) {
     const p = players.get(id);
     if (p) configure(p, l);

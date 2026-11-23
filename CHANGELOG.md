@@ -10,6 +10,10 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.6.1 — Quiet when idle (2026-11-23)
+- With no studio window open and nothing streaming, the engine also stops media layers (Twitch, YouTube, videos); they start again when a window opens. Your scenes idle at about 0.1 CPU thread instead of 1.2.
+- The engine waits until a running stream has been picked up again (after an app restart) before going idle.
+
 ## 0.6.0 — Stream without a browser window (2026-11-23)
 - New **vStream engine**: the backend runs the studio in a hidden browser that draws the program on the graphics chip, mixes the audio and streams. The studio window is now a remote control: it shows the engine's picture (10 fps preview), edits scenes, and sends your microphone. It draws and encodes nothing itself.
 - Closing or reloading the studio window never affects the stream, and a stream keeps going (and is picked up again) when the app restarts.
