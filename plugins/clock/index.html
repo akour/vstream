@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: Inter, system-ui, sans-serif; text-shadow: 0 4px 18px rgba(0,0,0,.55); }
+  #time { font-weight: 800; font-size: 34vh; line-height: 1; font-variant-numeric: tabular-nums; }
+  #date { font-weight: 600; font-size: 12vh; opacity: .85; margin-top: 2vh; }
+</style>
+</head>
+<body>
+  <div id="time"></div>
+  <div id="date"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const color = q.get('color') || '#ffffff';
+  const showSec = q.get('seconds') !== 'no';
+  const showDate = q.get('date') !== 'no';
+  const h24 = q.get('h24') !== 'no';
+  document.body.style.color = color;
+  if (!showDate) document.getElementById('date').remove();
+  function tick() {
+    const d = new Date();
+    document.getElementById('time').textContent = d.toLocaleTimeString([], {
+      hour: '2-digit', minute: '2-digit', second: showSec ? '2-digit' : undefined, hour12: !h24,
+    });
+    if (showDate) document.getElementById('date').textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  tick();
+  setInterval(tick, 250);
+</script>
+</body>
+</html>

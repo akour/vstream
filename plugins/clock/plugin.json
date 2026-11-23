@@ -1,0 +1,13 @@
+{
+  "name": "Clock",
+  "description": "Live clock with optional date. Transparent background.",
+  "width": 600,
+  "height": 220,
+  "transparent": true,
+  "params": [
+    { "key": "color", "label": "Color", "type": "color", "default": "#ffffff" },
+    { "key": "seconds", "label": "Show seconds", "type": "select", "options": ["yes", "no"], "default": "yes" },
+    { "key": "date", "label": "Show date", "type": "select", "options": ["yes", "no"], "default": "yes" },
+    { "key": "h24", "label": "24-hour", "type": "select", "options": ["yes", "no"], "default": "yes" }
+  ]
+}

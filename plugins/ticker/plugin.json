@@ -1,0 +1,15 @@
+{
+  "name": "Ticker",
+  "description": "Scrolling news-style ticker bar.",
+  "width": 1080,
+  "height": 110,
+  "transparent": true,
+  "params": [
+    { "key": "text", "label": "Text", "type": "text", "default": "Welcome to the stream!  •  Type in chat to play  •  Like & subscribe" },
+    { "key": "label", "label": "Label", "type": "text", "default": "LIVE" },
+    { "key": "speed", "label": "Speed (px/s)", "type": "number", "default": "140" },
+    { "key": "bg", "label": "Bar color", "type": "color", "default": "#111827" },
+    { "key": "accent", "label": "Label color", "type": "color", "default": "#ff3b4e" },
+    { "key": "color", "label": "Text color", "type": "color", "default": "#ffffff" }
+  ]
+}

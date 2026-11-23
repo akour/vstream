@@ -1,0 +1,11 @@
+{
+  "name": "Trivia",
+  "description": "Chat trivia overlay. Run the game from the Games panel; viewers answer A, B, C or D in chat.",
+  "width": 1000,
+  "height": 1180,
+  "transparent": true,
+  "params": [
+    { "key": "accent", "label": "Accent color", "type": "color", "default": "#6d8bff" },
+    { "key": "idle", "label": "When no game runs", "type": "select", "options": ["hide", "teaser"], "default": "teaser" }
+  ]
+}

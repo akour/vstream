@@ -1,0 +1,132 @@
+import { updateAudioRouting } from './audio';
+import { drawScene, renderFrame } from './renderer';
+import { actions, editingSceneId, findScene, getState } from './store';
+import { CANVAS_H, CANVAS_W, FPS } from './types';
+
+/**
+ * One render loop draws every canvas:
+ *  - the full-resolution program canvas (what goes to the stream; no placeholders)
+ *  - any number of on-screen views (editor/preview, program monitor)
+ *
+ * The clock runs in a Web Worker because the browser throttles main-thread
+ * timers and requestAnimationFrame when the tab is hidden, which would freeze
+ * the live output.
+ */
+
+export const programCanvas = document.createElement('canvas');
+programCanvas.width = CANVAS_W;
+programCanvas.height = CANVAS_H;
+const programCtx = programCanvas.getContext('2d', { alpha: false })!;
+
+const frameListeners = new Set<() => void>();
+/** Called after every finished program frame (used by the stream output). */
+export function onProgramFrame(fn: () => void) {
+  frameListeners.add(fn);
+  return () => {
+    frameListeners.delete(fn);
+  };
+}
+
+type ViewKind = 'edit' | 'program';
+const views = new Map<HTMLCanvasElement, ViewKind>();
+
+/** Registers an on-screen canvas; returns an unregister function. */
+export function attachView(canvas: HTMLCanvasElement, kind: ViewKind) {
+  views.set(canvas, kind);
+  return () => {
+    views.delete(canvas);
+  };
+}
+
+function sizeView(canvas: HTMLCanvasElement) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  return w / CANVAS_W;
+}
+
+// ---- timing stats (shown in the Stream panel) ----
+const gaps: number[] = [];
+let lastTick = 0;
+/** Render loop health over the last ~5 s: achieved fps, share of late ticks, worst gap. */
+export function renderPerf() {
+  if (!gaps.length) return { fps: 0, late: 0, worstMs: 0 };
+  const total = gaps.reduce((a, b) => a + b, 0);
+  return {
+    fps: +((gaps.length * 1000) / total).toFixed(1),
+    late: Math.round((gaps.filter((g) => g > 1000 / FPS * 1.5).length / gaps.length) * 100),
+    worstMs: Math.round(Math.max(...gaps)),
+  };
+}
+
+function tick() {
+  const { project, transition } = getState();
+  const now = performance.now();
+  if (lastTick) {
+    gaps.push(now - lastTick);
+    if (gaps.length > FPS * 5) gaps.shift();
+  }
+  lastTick = now;
+  let progress = 0;
+  if (transition) {
+    progress = (now - transition.start) / transition.durationMs;
+    if (progress >= 1) {
+      actions.finishTransition();
+      lastTick = 0; // re-entry, not a real tick
+      return tick();
+    }
+  }
+  const live = findScene(project, project.liveSceneId);
+  const programOpts = transition
+    ? { transition: { t: transition, from: findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
+    : { scene: live };
+
+  renderFrame(programCtx, { ...programOpts, placeholders: false });
+  frameListeners.forEach((fn) => fn());
+  updateAudioRouting(now);
+
+  const editScene = findScene(project, editingSceneId(project));
+  for (const [canvas, kind] of views) {
+    if (!canvas.isConnected || canvas.clientWidth === 0) continue;
+    const ctx = canvas.getContext('2d', { alpha: false })!;
+    if (kind === 'program') {
+      // Copy the finished program frame rather than drawing it twice.
+      sizeView(canvas);
+      ctx.drawImage(programCanvas, 0, 0, canvas.width, canvas.height);
+    } else if (!transition && editScene.id === live.id) {
+      // Editing the live scene: reuse the program frame instead of drawing the
+      // scene a second time, then add placeholders for sources without a picture.
+      const scale = sizeView(canvas);
+      ctx.drawImage(programCanvas, 0, 0, canvas.width, canvas.height);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      drawScene(ctx, editScene, true, 'missing');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else {
+      const scale = sizeView(canvas);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      renderFrame(ctx, { scene: editScene, placeholders: true });
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+}
+
+const workerSrc = `let t; onmessage = (e) => { clearInterval(t); t = setInterval(() => postMessage(0), e.data); };`;
+const clock = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+let lastRun = 0;
+clock.onmessage = () => {
+  // When the main thread was busy, the worker's ticks queue up and arrive in a
+  // burst; rendering each would bunch frames together. Skip the extras.
+  const t = performance.now();
+  if (t - lastRun < (1000 / FPS) * 0.6) return;
+  lastRun = t;
+  try {
+    tick();
+  } catch (e) {
+    console.error('Render error', e);
+  }
+};
+clock.postMessage(1000 / FPS);

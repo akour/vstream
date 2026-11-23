@@ -1,0 +1,154 @@
+import { useSyncExternalStore } from 'react';
+import { onPaintFrame, onPaintGrid, onPaintState, paintState } from './paint';
+import { onCardsState, type CardsState } from './cards';
+
+/** Live game state + chat feed from the backend (/ws/events?role=studio). */
+
+export interface TriviaSettings {
+  questionSeconds: number;
+  delaySeconds: number;
+  revealSeconds: number;
+  leaderboardSeconds: number;
+  rounds: number;
+  category: number;
+  difficulty: '' | 'easy' | 'medium' | 'hard';
+  basePoints: number;
+  speedBonus: number;
+  waitForAnswer: boolean;
+  lastCallSeconds: number;
+}
+export interface LeaderRow { name: string; points: number; correct: number; answered: number; streak: number }
+export interface TriviaState {
+  phase: 'idle' | 'loading' | 'question' | 'checking' | 'waiting' | 'reveal' | 'leaderboard' | 'finished';
+  round: number;
+  rounds: number;
+  serverNow: number;
+  closesAt: number;
+  phaseEndsAt: number;
+  lastCall: boolean;
+  question: { text: string; category: string; difficulty: string; answers: string[] } | null;
+  answered: number;
+  result: { correct: number; counts: number[]; total: number; correctCount: number; winners: { name: string; points: number }[] } | null;
+  settings: TriviaSettings;
+  error: string;
+  players: number;
+  fullLeaderboard: LeaderRow[];
+  testPlayers: number;
+  rejected: { late: number; early: number; notAnswer: number };
+  lastRejected: { round: number; late: number; early: number; notAnswer: number } | null;
+}
+export interface YoutubeStatus {
+  configured: boolean;
+  connected: boolean;
+  needsReauth: boolean;
+  broadcast: { phase: 'idle' | 'waiting-feed' | 'creating' | 'live' | 'ending' | 'ended' | 'error'; id: string; title: string; error: string; watchUrl: string };
+  channelTitle: string;
+  deckCredentialsAvailable: boolean;
+  chat: { state: 'off' | 'connecting' | 'live' | 'reconnecting' | 'ended' | 'error'; error: string; title: string; videoId: string; messages: number };
+}
+export interface StatsSummary {
+  startedAt: number;
+  endedAt: number | null;
+  seconds: number;
+  destination: string;
+  videoId: string;
+  title: string;
+  viewers: number | null;
+  peak: number | null;
+  avgViewers: number | null;
+  likes: number | null;
+  views: number | null;
+  subscribers: number | null;
+  subsGained: number | null;
+  messages: number;
+  chatters: number;
+  chatPerMin: number;
+  cards: number;
+  health: { status: string; issues: { severity: string; reason: string; description: string }[]; at: number } | null;
+  fps: number | null;
+  kbps: number | null;
+  restarts: number;
+  curve?: number[];
+}
+export interface StatsSample { t: number; v: number | null; l: number | null; c: number; f: number | null; b: number | null }
+export interface StatsState {
+  live: boolean;
+  summary: StatsSummary | null;
+  samples: StatsSample[];
+  views: { t: number; n: number }[];
+  history: StatsSummary[];
+  sampleMs: number;
+  quotaPaused: boolean;
+}
+export interface ChatMsg { id: string; author: string; text: string; at: number; source: string }
+
+let trivia: TriviaState | null = null;
+let paint: ReturnType<typeof paintState> = null;
+let cards: CardsState | null = null;
+let youtube: YoutubeStatus | null = null;
+let chat: ChatMsg[] = [];
+let stats: StatsState | null = null;
+let connected = false;
+let offset = 0;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+const sub = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+export const useTrivia = () => useSyncExternalStore(sub, () => trivia);
+export const usePaint = () => useSyncExternalStore(sub, () => paint);
+export const useCards = () => useSyncExternalStore(sub, () => cards);
+export const useChatLog = () => useSyncExternalStore(sub, () => chat);
+export const useStats = () => useSyncExternalStore(sub, () => stats);
+export const useYoutube = () => useSyncExternalStore(sub, () => youtube);
+export const useEventsConnected = () => useSyncExternalStore(sub, () => connected);
+/** Server time now (same machine, but keeps countdowns exact). */
+export const serverNow = () => Date.now() + offset;
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/events?role=studio`);
+  ws.onopen = () => {
+    connected = true;
+    fetch('/api/chat/recent').then((r) => r.json()).then((list: ChatMsg[]) => { chat = list.slice(-50); notify(); }).catch(() => {});
+    notify();
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    // Paint Clash frames arrive 30×/s: hand them to the renderer without re-rendering React.
+    if (msg.type === 'pf') return onPaintFrame(msg);
+    if (msg.type === 'pg') return onPaintGrid(msg.grid);
+    if (msg.type === 'cards') {
+      onCardsState(msg.state);
+      cards = msg.state;
+    } else if (msg.type === 'paint') {
+      onPaintState(msg.state);
+      paint = msg.state;
+    } else if (msg.type === 'trivia') {
+      trivia = msg.state;
+      offset = msg.state.serverNow - Date.now();
+    } else if (msg.type === 'stats') {
+      stats = msg.state;
+    } else if (msg.type === 'youtube') {
+      youtube = msg.status;
+    } else if (msg.type === 'chat') {
+      chat = [...chat.slice(-49), msg.msg];
+    }
+    notify();
+  };
+  ws.onclose = () => {
+    connected = false;
+    notify();
+    setTimeout(connect, 1500);
+  };
+}
+connect();
+
+export async function gameApi(path: string, method = 'POST', body?: unknown) {
+  const res = await fetch(`/api/${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+  return json;
+}

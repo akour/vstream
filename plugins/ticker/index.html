@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  .bar { position: absolute; inset: 8% 0; display: flex; align-items: center; border-radius: 999px;
+    font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: 42vh; overflow: hidden; }
+  .label { flex: none; height: 100%; display: flex; align-items: center; padding: 0 1.2em; font-weight: 900;
+    letter-spacing: .06em; border-radius: 999px; z-index: 1; }
+  .track { flex: 1; overflow: hidden; height: 100%; position: relative; }
+  .run { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; will-change: left; }
+</style>
+</head>
+<body>
+  <div class="bar"><div class="label"></div><div class="track"><div class="run"></div></div></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const bar = document.querySelector('.bar'), label = document.querySelector('.label'), run = document.querySelector('.run');
+  const track = document.querySelector('.track');
+  bar.style.background = q.get('bg') || '#111827';
+  bar.style.color = q.get('color') || '#fff';
+  label.style.background = q.get('accent') || '#ff3b4e';
+  label.textContent = q.get('label') ?? 'LIVE';
+  if (!label.textContent) label.remove();
+  const text = q.get('text') || 'Welcome to the stream!';
+  run.textContent = `${text}     ${text}     `;
+  const speed = Math.max(10, Number(q.get('speed')) || 140);
+  let x = track.clientWidth, last = performance.now();
+  function frame(now) {
+    x -= (speed * (now - last)) / 1000;
+    last = now;
+    if (x < -run.scrollWidth / 2) x += run.scrollWidth / 2; // loop seamlessly over the doubled text
+    run.style.left = x + 'px';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
