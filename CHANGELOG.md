@@ -10,6 +10,14 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.8.1 — Studio mode like OBS (2026-11-23)
+- Scene control is back to how it worked before, like OBS. Edit and Control are one **Studio** screen again (Insights stays).
+- **Studio mode** switch above the stage. On: **Preview** (editable) on the left, **Transition** in the middle, **Program** on the right. Click a scene to load it into Preview, edit it, then hit Transition (or Space) to put it on air. Off: one stage with the live scene; clicking a scene switches to it on air and edits go straight to the stream.
+- Transition type (Cut, Fade, Slide) and length sit under the Transition button.
+- The right side has a **Sources** tab (layers and properties) next to Chat, Trivia and Fan Cards; clicking a layer on the stage opens Sources.
+- Phone: the Scenes tab has the Studio mode switch and the Transition button.
+- Fix: the selected row in the layers list overlapped the next row and ignored clicks.
+
 ## 0.8.0 — New studio design (2026-11-23)
 - A new look and layout: the studio is a broadcast desk with three modes. **Edit** builds scenes, **Control** runs the show, **Insights** shows the numbers.
 - Control: the scene on air (red) and the next scene (green) side by side; pick next by clicking a scene or pressing 1–9, put it on air with Take or Space. The scene that was on air becomes next.

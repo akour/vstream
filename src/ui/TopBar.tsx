@@ -10,7 +10,7 @@ export function Brand() {
   return <span className="brand"><span className="mark" /><span className="brand-word">vstream</span></span>;
 }
 
-export const MODES: [Mode, string, IconName, string][] = [['edit', 'Edit', 'edit', 'E'], ['control', 'Control', 'scenes', 'C'], ['insights', 'Insights', 'stats', 'I']];
+export const MODES: [Mode, string, IconName, string][] = [['studio', 'Studio', 'scenes', 'S'], ['insights', 'Insights', 'stats', 'I']];
 
 export function EngineChip() {
   const info = useEngineInfo();

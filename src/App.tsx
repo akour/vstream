@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useCards, useStats, useTrivia } from './games';
 import { isControl } from './mode';
 import { BUSY_STATES, rejoinIfLive, useOutputStatus } from './output';
-import { actions, findScene, getState, useStore } from './store';
+import { actions, editingSceneId, findScene, getState, useStore } from './store';
 import { AudioStrip } from './ui/Audio';
 import { Insights, RecapScreen, openRecap, useRecap, type Recap } from './ui/Insights';
 import { Toasts, closeSheet, openSheet, toast, typing, useMedia, useSheet } from './ui/kit';
@@ -11,7 +11,7 @@ import { LivePanel } from './ui/Live';
 import { MobileStudio } from './ui/Mobile';
 import { ScenesRail } from './ui/Scenes';
 import { Sheets } from './ui/Sheets';
-import { ControlCenter, EditCenter } from './ui/Stage';
+import { StudioCenter } from './ui/Stage';
 import { TopBar } from './ui/TopBar';
 import { loadSettings, micDeviceId } from './ui/settings';
 
@@ -26,17 +26,17 @@ function useKeyboard() {
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || sheetRef.current) return;
       if (e.key === '?') return openSheet('shortcuts');
       const k = e.key.toLowerCase();
-      if (k === 'e') return actions.setMode('edit');
-      if (k === 'c') return actions.setMode('control');
+      if (k === 's') return actions.setMode('studio');
       if (k === 'i') return actions.setMode('insights');
+      if (s.mode !== 'studio') return;
       if (/^[1-9]$/.test(e.key)) {
         const sc = s.project.scenes[+e.key - 1];
-        if (sc) (s.mode === 'edit' ? actions.editScene : actions.cue)(sc.id);
+        if (sc) actions.selectScene(sc.id);
         return;
       }
-      if (e.code === 'Space' && s.mode === 'control') { e.preventDefault(); actions.take(); return; }
-      if (s.mode !== 'edit' || !s.selectedLayerId) return;
-      const l = findScene(s.project, s.editSceneId).layers.find((x) => x.id === s.selectedLayerId);
+      if (e.code === 'Space' && s.project.studioMode) { e.preventDefault(); actions.transitionPreview(); return; }
+      if (!s.selectedLayerId) return;
+      const l = findScene(s.project, editingSceneId(s.project)).layers.find((x) => x.id === s.selectedLayerId);
       if (!l) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); actions.removeLayer(l.id); return; }
       if (e.key.startsWith('Arrow') && !l.locked) {
@@ -93,9 +93,9 @@ function DesktopStudio() {
       ) : (
         <div className="studio">
           <ScenesRail />
-          <main className="center">{mode === 'edit' ? <EditCenter /> : <ControlCenter />}<AudioStrip /></main>
-          <aside className="ctx" aria-label={mode === 'edit' ? 'Layers and properties' : 'Chat and games'}>
-            {mode === 'edit' ? <div className="ctx-inner"><LayersPanel /><PropsPanel /></div> : <LivePanel />}
+          <main className="center"><StudioCenter /><AudioStrip /></main>
+          <aside className="ctx" aria-label="Sources, chat and games">
+            <LivePanel sources={<div className="ctx-inner"><LayersPanel /><PropsPanel /></div>} />
           </aside>
         </div>
       )}

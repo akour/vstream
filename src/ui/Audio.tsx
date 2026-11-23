@@ -29,14 +29,13 @@ function Channel({ id, name, icon, volume, muted, onVolume, onMute, monitor, onM
 /** The mixer for what's on screen: the microphone plus every layer with sound. */
 export function AudioStrip() {
   useAudioVersion();
-  const mode = useStore((s) => s.mode);
-  const scene = useStore((s) => findScene(s.project, mode === 'edit' ? s.editSceneId : s.project.liveSceneId));
+  const scene = useStore((s) => findScene(s.project, s.project.liveSceneId));
   const mic = useStore((s) => s.project.mic ?? { volume: 1, muted: false });
   const rows = scene.layers.filter((l): l is AudioLayer => l.type === 'plugin' || l.type === 'media');
   const off = audioState() !== 'running';
   return (
     <div className="mixer" aria-label="Audio">
-      <span className="label">Audio · {mode === 'edit' ? scene.name : 'on air'}</span>
+      <span className="label">Audio · on air</span>
       {off && <button className="btn sm" onClick={() => startAudio()} title="Browsers start sound only after a click">Turn on sound</button>}
       <div className="mixer-chans">
         <Channel id={MIC_CHANNEL} name="Microphone" icon="mic" volume={mic.volume} muted={mic.muted}

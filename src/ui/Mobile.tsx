@@ -3,7 +3,7 @@ import { useChatLog } from '../games';
 import { actions, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
 import { Insights } from './Insights';
-import { FitStage, Icon, Seg, Thumb, openSheet, useLocal, type IconName } from './kit';
+import { FitStage, Icon, Seg, Switch, Thumb, openSheet, useLocal, type IconName } from './kit';
 import { LayersPanel, PropsPanel } from './Layers';
 import { LivePanel } from './Live';
 import { TransitionPicker } from './Scenes';
@@ -11,7 +11,7 @@ import { EditStage, ProgramStage, StatsStrip, StreamAlerts, useSafeZones } from 
 import { EngineChip, LiveControl } from './TopBar';
 
 type Tab = 'scenes' | 'edit' | 'games' | 'chat' | 'stats';
-const TABS: [Tab, string, IconName, Mode][] = [['scenes', 'Scenes', 'scenes', 'control'], ['edit', 'Edit', 'edit', 'edit'], ['games', 'Games', 'games', 'control'], ['chat', 'Chat', 'chat', 'control'], ['stats', 'Stats', 'stats', 'insights']];
+const TABS: [Tab, string, IconName, Mode][] = [['scenes', 'Scenes', 'scenes', 'studio'], ['edit', 'Edit', 'edit', 'studio'], ['games', 'Games', 'games', 'studio'], ['chat', 'Chat', 'chat', 'studio'], ['stats', 'Stats', 'stats', 'insights']];
 
 /** Phones: the stream on top, one job per tab below. Works as a remote for the engine. */
 export function MobileStudio() {
@@ -20,8 +20,8 @@ export function MobileStudio() {
   const mode = useStore((s) => s.mode);
   const scenes = useStore((s) => s.project.scenes);
   const liveId = useStore((s) => s.project.liveSceneId);
-  const nextId = useStore((s) => s.project.previewSceneId);
-  const editId = useStore((s) => s.editSceneId);
+  const previewId = useStore((s) => s.project.previewSceneId);
+  const studio = useStore((s) => s.project.studioMode);
   const transitioning = useStore((s) => !!s.transition);
   const log = useChatLog();
   const [safe, setSafe] = useSafeZones();
@@ -36,21 +36,24 @@ export function MobileStudio() {
     panel = (
       <div className="m-sec">
         <StatsStrip compact />
-        <div className="sub-head"><span className="label">Scenes · tap to make it next</span></div>
+        <div className="sub-head">
+          <span className="label">{studio ? 'Scenes · tap to load into Preview' : 'Scenes · tap to put on air'}</span>
+          <label className="studio-toggle small"><Switch on={studio} onChange={actions.setStudioMode} label="Studio mode" />Studio mode</label>
+        </div>
         <div className="m-scenes">
           {scenes.map((sc) => {
-            const on = sc.id === liveId, nx = sc.id === nextId && !on;
+            const on = sc.id === liveId, pv = studio && sc.id === previewId;
             return (
-              <button key={sc.id} className={`m-scene${on ? ' onair' : nx ? ' isnext' : ''}`} onClick={() => actions.cue(sc.id)} aria-pressed={nx}>
+              <button key={sc.id} className={`m-scene${on ? ' onair' : pv ? ' isnext' : ''}`} onClick={() => actions.selectScene(sc.id)} aria-pressed={pv || on}>
                 <Thumb sceneId={sc.id} w={64} /><span>{sc.name}</span>
-                {on ? <span className="chip tally xs">On air</span> : nx ? <span className="chip next xs">Next</span> : <span className="chip xs">Pick</span>}
+                {on ? <span className="chip tally xs">On air</span> : pv ? <span className="chip next xs">Preview</span> : <span className="chip xs">{studio ? 'Preview' : 'Go'}</span>}
               </button>
             );
           })}
         </div>
         <div className="m-take">
           <TransitionPicker />
-          <button className="btn primary take" onClick={actions.take} disabled={nextId === liveId || transitioning}>Take “{(scenes.find((x) => x.id === nextId) ?? scenes[0]).name}”</button>
+          {studio && <button className="btn primary take" onClick={actions.transitionPreview} disabled={previewId === liveId || transitioning}>Transition “{(scenes.find((x) => x.id === previewId) ?? scenes[0]).name}”</button>}
         </div>
       </div>
     );
@@ -58,9 +61,9 @@ export function MobileStudio() {
     panel = (
       <>
         <div className="m-sec m-edit-head">
-          <select value={editId} onChange={(e) => actions.editScene(e.target.value)} aria-label="Scene to edit">
-            {scenes.map((sc) => <option key={sc.id} value={sc.id}>{sc.name}{sc.id === liveId ? ' (on air)' : ''}</option>)}
-          </select>
+          <span className="m-editing">{studio
+            ? <><span className="chip next xs">Preview</span><strong>{(scenes.find((x) => x.id === previewId) ?? scenes[0]).name}</strong></>
+            : <><span className="chip tally xs">Live</span><strong>{live.name}</strong></>}</span>
           <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)}><Icon n="safe" s={14} />Safe zones</button>
         </div>
         <LayersPanel /><PropsPanel /><AudioStrip />

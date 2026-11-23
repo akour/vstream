@@ -5,28 +5,26 @@ import {
   type ActiveTransition, type Layer, type LayerPatch, type LayerType, type Project, type Scene,
 } from './types';
 
-export type Mode = 'edit' | 'control' | 'insights';
+export type Mode = 'studio' | 'insights';
 
 export interface State {
   project: Project;
   loaded: boolean;
   selectedLayerId: string | null;
   transition: ActiveTransition | null;
-  /** Studio window: Edit (build scenes), Control (run the show), Insights (numbers). */
+  /** Studio window: the studio, or Insights (numbers). */
   mode: Mode;
-  /** The scene open in Edit mode (not necessarily the one on air). */
-  editSceneId: string;
   /**
-   * The scene shown next to the program: the edited scene in Edit mode, the
-   * "Next" scene in Control mode. The engine draws it for the window and keeps
-   * its plugin pages awake. (In the engine this comes from the window.)
+   * The scene on the editable stage: Preview in studio mode, otherwise the live
+   * scene. The engine draws it for the window and keeps its plugin pages awake.
+   * (In the engine this comes from the window.)
    */
   targetSceneId: string;
 }
 
 const MODE_KEY = 'vss.mode';
 const savedMode = (): Mode => {
-  try { const m = localStorage.getItem(MODE_KEY); return m === 'control' || m === 'insights' ? m : 'edit'; } catch { return 'edit'; }
+  try { return localStorage.getItem(MODE_KEY) === 'insights' ? 'insights' : 'studio'; } catch { return 'studio'; }
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -49,18 +47,16 @@ function defaultProject(): Project {
 }
 
 const first = defaultProject();
-let state: State = { project: first, loaded: false, selectedLayerId: null, transition: null, mode: 'edit', editSceneId: first.liveSceneId, targetSceneId: first.liveSceneId };
+let state: State = { project: first, loaded: false, selectedLayerId: null, transition: null, mode: 'studio', targetSceneId: first.liveSceneId };
 
-/** Keeps editSceneId pointing at a real scene and targetSceneId in line with the mode. */
+/** The scene being edited: Preview in studio mode (like OBS), otherwise the live scene. */
+export const editingSceneId = (p: Project) => (p.studioMode ? p.previewSceneId : p.liveSceneId);
+
+/** Keeps targetSceneId on the scene being edited. */
 function normalize(s: State): State {
-  const has = (id: string) => s.project.scenes.some((sc) => sc.id === id);
-  let next = s;
-  if (!has(next.editSceneId)) next = { ...next, editSceneId: next.project.liveSceneId };
-  if (!isEngine()) {
-    const target = next.mode === 'control' ? next.project.previewSceneId : next.editSceneId;
-    if (target !== next.targetSceneId) next = { ...next, targetSceneId: target };
-  }
-  return next;
+  if (isEngine()) return s;
+  const target = editingSceneId(s.project);
+  return target === s.targetSceneId ? s : { ...s, targetSceneId: target };
 }
 const listeners = new Set<() => void>();
 
@@ -100,7 +96,7 @@ export async function loadProject() {
     const saved = (await (await fetch('/api/project')).json()) as Project | null;
     setState((s) => {
       const project = saved?.scenes?.length ? saved : s.project;
-      return { ...s, project, loaded: true, mode: isEngine() ? s.mode : savedMode(), editSceneId: project.liveSceneId };
+      return { ...s, project, loaded: true, mode: isEngine() ? s.mode : savedMode() };
     });
   } catch {
     setState((s) => ({ ...s, loaded: true }));
@@ -150,33 +146,28 @@ export const actions = {
     try { localStorage.setItem(MODE_KEY, mode); } catch { /* per-window convenience */ }
     setState((s) => ({ ...s, mode, selectedLayerId: null }));
   },
-  /** Edit mode: open a scene on the stage. */
-  editScene(id: string) {
-    setState((s) => ({ ...s, editSceneId: id, selectedLayerId: null }));
+  /** Studio mode: load the scene into Preview. Otherwise: switch to it on air with the transition. */
+  selectScene(id: string) {
+    setState((s) => ({ ...s, selectedLayerId: null }));
+    if (state.project.studioMode) updateProject((p) => ({ ...p, previewSceneId: id }));
+    else actions.transitionTo(id);
   },
-  /** Control mode: make a scene the next one (Take puts it on air). */
-  cue(id: string) {
-    updateProject((p) => ({ ...p, previewSceneId: id }));
+  setStudioMode(on: boolean) {
+    setState((s) => ({ ...s, selectedLayerId: null }));
+    updateProject((p) => ({ ...p, studioMode: on, previewSceneId: p.liveSceneId }));
   },
-  /** Puts the next scene on air with the chosen transition; the scene that was on air becomes next. */
-  take() {
-    const { liveSceneId, previewSceneId } = state.project;
-    if (previewSceneId === liveSceneId || state.transition) return;
-    actions.transitionTo(previewSceneId);
-    updateProject((p) => ({ ...p, previewSceneId: liveSceneId }));
+  /** Studio mode: puts the Preview scene on air with the chosen transition (OBS's Transition button). */
+  transitionPreview() {
+    actions.transitionTo(state.project.previewSceneId);
   },
-  /** Puts any scene on air right away (from Edit mode or a double-click). */
+  /** Puts a scene on air right away (Go live's opening scene, the games' "put on air"). */
   putOnAir(id: string) {
-    const { liveSceneId } = state.project;
-    if (id === liveSceneId) return;
-    if (state.transition) actions.finishTransition();
     actions.transitionTo(id);
-    updateProject((p) => ({ ...p, previewSceneId: p.previewSceneId === id ? liveSceneId : p.previewSceneId }));
   },
   addScene() {
     const sc: Scene = { id: uid(), name: `Scene ${state.project.scenes.length + 1}`, layers: [] };
     updateProject((p) => ({ ...p, scenes: [...p.scenes, sc] }));
-    setState((s) => ({ ...s, editSceneId: sc.id, selectedLayerId: null }));
+    actions.selectScene(sc.id);
     return sc;
   },
   duplicateScene(id: string) {
@@ -196,11 +187,7 @@ export const actions = {
   deleteScene(id: string) {
     const p = state.project;
     if (p.scenes.length <= 1 || id === p.liveSceneId) return;
-    updateProject((p) => {
-      const scenes = p.scenes.filter((s) => s.id !== id);
-      const fallback = scenes.find((s) => s.id !== p.liveSceneId) ?? scenes[0];
-      return { ...p, scenes, previewSceneId: p.previewSceneId === id ? fallback.id : p.previewSceneId };
-    });
+    updateProject((p) => ({ ...p, scenes: p.scenes.filter((s) => s.id !== id), previewSceneId: p.previewSceneId === id ? p.liveSceneId : p.previewSceneId }));
   },
   moveScene(id: string, dir: -1 | 1) {
     updateProject((p) => {
@@ -232,7 +219,7 @@ export const actions = {
     if (!t) return;
     setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId } }));
   },
-  addLayer(type: LayerType, patch?: LayerPatch, sceneId = state.editSceneId) {
+  addLayer(type: LayerType, patch?: LayerPatch, sceneId = editingSceneId(state.project)) {
     const layer = { ...makeLayer(type), ...patch } as Layer;
     updateScene(sceneId, (sc) => ({ ...sc, layers: [...sc.layers, layer] }));
     setState((s) => ({ ...s, selectedLayerId: layer.id }));
@@ -255,7 +242,7 @@ export const actions = {
   },
   /** dir +1 = toward the top of the stack (drawn later). */
   moveLayer(id: string, dir: -1 | 1) {
-    updateScene(state.editSceneId, (sc) => {
+    updateScene(editingSceneId(state.project), (sc) => {
       const i = sc.layers.findIndex((l) => l.id === id);
       const j = i + dir;
       if (i < 0 || j < 0 || j >= sc.layers.length) return sc;

@@ -3,15 +3,24 @@ import { actions, useStore } from '../store';
 import type { Scene, TransitionKind } from '../types';
 import { Icon, Seg, Thumb, toast, useOutside } from './kit';
 
-export function TransitionPicker() {
+export function TransitionPicker({ vertical }: { vertical?: boolean }) {
   const t = useStore((s) => s.project.transition);
-  return <Seg size="sm" value={t.kind} label="Transition" onChange={(k: TransitionKind) => actions.setTransition(k)} options={[['cut', 'Cut'], ['fade', 'Fade'], ['slide', 'Slide']]} />;
+  return (
+    <div className={`trans-pick${vertical ? ' vertical' : ''}`}>
+      <Seg size="sm" value={t.kind} label="Transition" onChange={(k: TransitionKind) => actions.setTransition(k)} options={[['cut', 'Cut'], ['fade', 'Fade'], ['slide', 'Slide']]} />
+      {t.kind !== 'cut' && (
+        <label className="trans-ms" title="Transition length">
+          <input type="number" min={100} max={3000} step={50} value={t.durationMs} aria-label="Transition length in milliseconds"
+            onChange={(e) => actions.setTransition(t.kind, Math.min(3000, Math.max(0, +e.target.value || 0)))} />ms
+        </label>
+      )}
+    </div>
+  );
 }
 
-function SceneRow({ sc, i, control }: { sc: Scene; i: number; control: boolean }) {
+function SceneRow({ sc, i, studio }: { sc: Scene; i: number; studio: boolean }) {
   const live = useStore((s) => s.project.liveSceneId);
-  const next = useStore((s) => s.project.previewSceneId);
-  const editing = useStore((s) => s.editSceneId);
+  const preview = useStore((s) => s.project.previewSceneId);
   const toId = useStore((s) => s.transition?.toId);
   const count = useStore((s) => s.project.scenes.length);
   const [renaming, setRenaming] = useState(false);
@@ -20,9 +29,9 @@ function SceneRow({ sc, i, control }: { sc: Scene; i: number; control: boolean }
   const ref = useRef<HTMLLIElement>(null);
   useOutside(ref, () => { setMenu(false); setConfirmDel(false); }, menu);
   const onAir = sc.id === live || sc.id === toId;
-  const isNext = sc.id === next && !onAir;
-  const active = control ? isNext : sc.id === editing;
-  const cls = `scene-row${active ? ' active' : ''}${onAir ? ' onair' : ''}${isNext && control ? ' isnext' : ''}`;
+  const inPreview = studio && sc.id === preview;
+  const active = studio ? inPreview : sc.id === live;
+  const cls = `scene-row${active ? ' active' : ''}${onAir ? ' onair' : ''}${inPreview && !onAir ? ' isnext' : ''}`;
   const finishRename = (v: string) => { actions.renameScene(sc.id, v.trim() || sc.name); setRenaming(false); };
 
   if (renaming) {
@@ -37,25 +46,24 @@ function SceneRow({ sc, i, control }: { sc: Scene; i: number; control: boolean }
   }
   return (
     <li className={cls} ref={ref}>
-      <button className="scene-hit" onClick={() => (control ? actions.cue(sc.id) : actions.editScene(sc.id))}
-        onDoubleClick={() => (control ? actions.putOnAir(sc.id) : setRenaming(true))}
-        title={control ? 'Click to make it next · double-click to put it on air now' : 'Click to edit · double-click to rename'}>
+      <button className="scene-hit" onClick={() => actions.selectScene(sc.id)} onDoubleClick={() => setRenaming(true)}
+        title={studio ? 'Click to load it into Preview · double-click to rename' : 'Click to switch to it on air · double-click to rename'}>
         <Thumb sceneId={sc.id} w={46} />
         <span className="scene-meta">
           <span className="scene-name">{sc.name}</span>
           <span className="scene-sub">
-            {onAir ? <span className="chip tally xs"><span className="dot" />On air</span>
-              : isNext && control ? <span className="chip next xs">Next</span>
-                : `${sc.layers.length} layer${sc.layers.length === 1 ? '' : 's'}`}
+            {onAir && <span className="chip tally xs"><span className="dot" />On air</span>}
+            {inPreview && <span className="chip next xs">Preview</span>}
+            {!onAir && !inPreview && `${sc.layers.length} layer${sc.layers.length === 1 ? '' : 's'}`}
           </span>
         </span>
-        {control && i < 9 && <kbd className="scene-key">{i + 1}</kbd>}
+        {i < 9 && <kbd className="scene-key">{i + 1}</kbd>}
       </button>
-      {!control && <button className="icon-btn scene-more" onClick={() => setMenu(!menu)} aria-label={`Options for ${sc.name}`} aria-expanded={menu}><Icon n="dots" /></button>}
+      <button className="icon-btn scene-more" onClick={() => setMenu(!menu)} aria-label={`Options for ${sc.name}`} aria-expanded={menu}><Icon n="dots" /></button>
       {menu && (
         <div className="menu scene-menu" role="menu">
           <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setRenaming(true); }}><span className="menu-ico"><Icon n="edit" s={16} /></span><strong>Rename</strong></button>
-          <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); const c = actions.duplicateScene(sc.id); actions.editScene(c.id); toast(`Duplicated ${sc.name}`); }}><span className="menu-ico"><Icon n="copy" s={16} /></span><strong>Duplicate</strong></button>
+          <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); actions.duplicateScene(sc.id); toast(`Duplicated ${sc.name}`); }}><span className="menu-ico"><Icon n="copy" s={16} /></span><strong>Duplicate</strong></button>
           <button role="menuitem" className="menu-item" disabled={i === 0} onClick={() => actions.moveScene(sc.id, -1)}><span className="menu-ico"><Icon n="up" s={16} /></span><strong>Move up</strong></button>
           <button role="menuitem" className="menu-item" disabled={i === count - 1} onClick={() => actions.moveScene(sc.id, 1)}><span className="menu-ico"><Icon n="down" s={16} /></span><strong>Move down</strong></button>
           {confirmDel
@@ -69,16 +77,15 @@ function SceneRow({ sc, i, control }: { sc: Scene; i: number; control: boolean }
 
 export function ScenesRail() {
   const scenes = useStore((s) => s.project.scenes);
-  const mode = useStore((s) => s.mode);
-  const control = mode === 'control';
+  const studio = useStore((s) => s.project.studioMode);
   return (
     <aside className="rail" aria-label="Scenes">
       <div className="sec-head">
         <span className="label">Scenes</span>
-        <button className="icon-btn" onClick={() => { const sc = actions.addScene(); if (control) actions.setMode('edit'); toast(`Added ${sc.name}`); }} title="New scene" aria-label="New scene"><Icon n="plus" /></button>
+        <button className="icon-btn" onClick={() => { const sc = actions.addScene(); toast(`Added ${sc.name}`); }} title="New scene" aria-label="New scene"><Icon n="plus" /></button>
       </div>
-      <ol className="scene-list">{scenes.map((sc, i) => <SceneRow key={sc.id} sc={sc} i={i} control={control} />)}</ol>
-      <div className="rail-foot">{control ? 'Click a scene to make it next, then Take. Keys 1–9 pick, Space takes.' : 'Click a scene to edit it. Double-click to rename.'}</div>
+      <ol className="scene-list">{scenes.map((sc, i) => <SceneRow key={sc.id} sc={sc} i={i} studio={studio} />)}</ol>
+      <div className="rail-foot">{studio ? 'Click a scene to load it into Preview, edit it, then hit Transition (Space). Keys 1–9 pick.' : 'Click a scene to switch to it on air. Turn on Studio mode to prepare a scene before it goes on air.'}</div>
     </aside>
   );
 }

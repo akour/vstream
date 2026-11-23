@@ -259,22 +259,31 @@ function CardsPanel() {
 }
 
 export type LiveTab = 'chat' | 'trivia' | 'cards';
-export function LivePanel({ only }: { only?: LiveTab }) {
-  const [tab, setTab] = useLocal<LiveTab>('vss.liveTab', 'chat');
+type SideTab = LiveTab | 'sources';
+/** The right side of the studio: Sources (layers and properties) next to the live tools. */
+export function LivePanel({ only, sources }: { only?: LiveTab; sources?: React.ReactNode }) {
+  const [saved, setTab] = useLocal<SideTab>('vss.liveTab', sources ? 'sources' : 'chat');
+  const tab: SideTab = saved === 'sources' && !sources ? 'chat' : saved;
   const log = useChatLog();
   const t = useTrivia();
   const c = useCards();
+  // Picking a layer on the stage opens its properties.
+  const selected = useStore((s) => s.selectedLayerId);
+  const hasSources = !!sources;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (selected && hasSources) setTab('sources'); }, [selected, hasSources]);
   const current = only ?? tab;
-  const body = current === 'chat' ? <ChatPanel /> : current === 'trivia' ? <TriviaPanel /> : <CardsPanel />;
+  const body = current === 'sources' ? sources : current === 'chat' ? <ChatPanel /> : current === 'trivia' ? <TriviaPanel /> : <CardsPanel />;
   if (only) return body;
-  const tabs: [LiveTab, string, React.ReactNode][] = [
+  const tabs: [SideTab, string, React.ReactNode][] = [
+    ...(sources ? [['sources', 'Sources', null] as [SideTab, string, React.ReactNode]] : []),
     ['chat', 'Chat', log.length ? <span className="count">{log.length}</span> : null],
     ['trivia', 'Trivia', t && !['idle', 'finished'].includes(t.phase) ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
     ['cards', 'Fan Cards', c?.waiting ? <span className="count">{c.waiting}</span> : c?.running ? <span className="dot" style={{ color: 'var(--next)' }} /> : null],
   ];
   return (
     <div className="ctx-inner">
-      <div className="tabs" role="tablist" aria-label="Live tools">
+      <div className="tabs" role="tablist" aria-label="Sources and live tools">
         {tabs.map(([id, label, extra]) => <button key={id} role="tab" className="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}{extra}</button>)}
       </div>
       <div className="tab-body" role="tabpanel">{body}</div>

@@ -111,7 +111,7 @@ function GoLiveSheet() {
     if (open !== liveId) actions.putOnAir(open);
     if (cards && machine !== cards.running) gameApi(`games/cards/${machine ? 'start' : 'stop'}`).catch(() => {});
     if (startTrivia && trivia && ['idle', 'finished'].includes(trivia.phase)) gameApi('games/trivia/start').catch(() => {});
-    actions.setMode('control');
+    actions.setMode('studio');
     closeSheet();
     await startOutput({ micDeviceId: micDeviceId(), quality: s.quality });
   };
@@ -273,7 +273,7 @@ function SettingsSheet() {
 
 function ShortcutsSheet() {
   const keys: [string, string[]][] = [
-    ['Put the next scene on air (Control)', ['Space']], ['Pick a scene: next (Control) or to edit (Edit)', ['1', '–', '9']], ['Switch to Edit, Control or Insights', ['E', 'C', 'I']],
+    ['Transition: put Preview on air (studio mode)', ['Space']], ['Pick a scene: into Preview (studio mode) or on air', ['1', '–', '9']], ['Switch to the studio or Insights', ['S', 'I']],
     ['Nudge the selected layer', ['←', '↑', '→', '↓']], ['Nudge by 10 px', ['Shift', '+ arrows']], ['Remove the selected layer', ['Delete']],
     ['Keep the shape while resizing', ['Shift', '+ drag']], ['Place without snapping', ['Alt', '+ drag']], ['Close or deselect', ['Esc']],
   ];

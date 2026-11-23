@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cameraError, isSharing, listDevices, retryCamera, startScreenShare, stopScreenShare, useMediaVersion } from '../media';
 import { mediaStatus, reloadMedia, useMediaSourcesVersion } from '../mediaSources';
 import { loadCatalog, pluginStatus, reloadPlugin, usePluginsVersion, type PluginInfo } from '../plugins';
-import { actions, findScene, useStore } from '../store';
+import { actions, editingSceneId, findScene, useStore } from '../store';
 import { CANVAS_H, CANVAS_W, type Fit, type Layer, type LayerPatch, type MediaLayer, type PluginLayer } from '../types';
 import { Field, Icon, Seg, Switch, toast, useOutside, type IconName } from './kit';
 
@@ -45,7 +45,7 @@ function LayerRow({ l }: { l: Layer }) {
 }
 
 export function LayersPanel() {
-  const scene = useStore((s) => findScene(s.project, s.editSceneId));
+  const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
   const [adding, setAdding] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setAdding(false), adding);
@@ -223,7 +223,7 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
     case 'game':
       return (
         <>
-          <div className="tips"><span>Each viewer's first message prints their trading card; typing “card” prints another after a cooldown. Members, mods and you get a colored frame.</span><button className="link" onClick={() => actions.setMode('control')}>Run it from Control</button></div>
+          <div className="tips"><span>Each viewer's first message prints their trading card; typing “card” prints another after a cooldown. Members, mods and you get a colored frame.</span><span>Run it from the Fan Cards tab on the right.</span></div>
           <div className="opt-row"><span>Background</span><Switch on={!!layer.background} onChange={(v) => set({ background: v ? '#0d1022' : '' })} label="Background" /></div>
           {!!layer.background && <Swatches value={layer.background} onChange={(background) => set({ background })} label="Background color" />}
         </>
@@ -304,8 +304,8 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
 }
 
 export function PropsPanel() {
-  const scene = useStore((s) => findScene(s.project, s.editSceneId));
-  const layer = useStore((s) => findScene(s.project, s.editSceneId).layers.find((l) => l.id === s.selectedLayerId));
+  const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
+  const layer = useStore((s) => findScene(s.project, editingSceneId(s.project)).layers.find((l) => l.id === s.selectedLayerId));
   if (!layer) return <SceneProps />;
   const set = (p: LayerPatch) => actions.updateLayer(layer.id, p);
   const i = scene.layers.findIndex((l) => l.id === layer.id);
@@ -342,16 +342,14 @@ export function PropsPanel() {
 }
 
 function SceneProps() {
-  const scene = useStore((s) => findScene(s.project, s.editSceneId));
-  const onAir = useStore((s) => s.project.liveSceneId === s.editSceneId);
+  const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
   return (
     <section className="sec props" aria-label="Scene">
       <div className="sec-head"><span className="label">Scene</span></div>
       <div className="form">
         <Field label="Name"><input value={scene.name} onChange={(e) => actions.renameScene(scene.id, e.target.value)} aria-label="Scene name" /></Field>
         <div className="btn-row">
-          <button className="btn sm" onClick={() => { const c = actions.duplicateScene(scene.id); actions.editScene(c.id); toast(`Duplicated ${scene.name}`); }}><Icon n="copy" s={15} />Duplicate</button>
-          {!onAir && <button className="btn sm" onClick={() => actions.putOnAir(scene.id)}>Put on air</button>}
+          <button className="btn sm" onClick={() => { actions.duplicateScene(scene.id); toast(`Duplicated ${scene.name}`); }}><Icon n="copy" s={15} />Duplicate</button>
         </div>
         <div className="tips">
           <strong>Editing on the stage</strong>

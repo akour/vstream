@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { attachView } from '../engine';
 import { useStats, useYoutube } from '../games';
 import { BUSY_STATES, useOutputStatus } from '../output';
-import { actions, findScene, getState, useStore } from '../store';
+import { actions, editingSceneId, findScene, getState, useStore } from '../store';
 import { CANVAS_H, CANVAS_W, type Layer } from '../types';
-import { FitStage, Icon, Spark, Thumb, fmtNum, local, setLocal } from './kit';
+import { FitStage, Icon, Spark, Switch, fmtNum, local, setLocal } from './kit';
 import { addSource, QUICK_ADD, TYPE_ICON, TYPE_LABEL } from './Layers';
 import { TransitionPicker } from './Scenes';
 
-/** A canvas the render loop draws: the program, or the target scene (edited / next). */
+/** A canvas the render loop draws: the program, or the scene being edited (Preview in studio mode). */
 function StageCanvas({ kind }: { kind: 'program' | 'target' }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => attachView(ref.current!, kind), [kind]);
@@ -33,8 +33,8 @@ const SNAP = 16;
 interface Drag { id: string; mode: 'move' | Handle; x0: number; y0: number; orig: Pick<Layer, 'x' | 'y' | 'w' | 'h'> }
 
 export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
-  const scene = useStore((s) => findScene(s.project, s.editSceneId));
-  const onAir = useStore((s) => s.project.liveSceneId === s.editSceneId);
+  const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
+  const onAir = useStore((s) => s.project.liveSceneId === editingSceneId(s.project));
   const selectedId = useStore((s) => s.selectedLayerId);
   const overlay = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -47,7 +47,7 @@ export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
     return { x: ((e.clientX - r.left) / r.width) * CANVAS_W, y: ((e.clientY - r.top) / r.height) * CANVAS_H };
   };
   function begin(e: React.PointerEvent, id: string, mode: Drag['mode']) {
-    const layer = findScene(getState().project, getState().editSceneId).layers.find((l) => l.id === id);
+    const layer = findScene(getState().project, editingSceneId(getState().project)).layers.find((l) => l.id === id);
     if (!layer || layer.locked) return;
     e.stopPropagation();
     overlay.current!.setPointerCapture(e.pointerId);
@@ -124,9 +124,6 @@ export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
 export function ProgramStage({ sw }: { sw: number }) {
   return <div className="stage tally" style={stageBox(sw)}><StageCanvas kind="program" /></div>;
 }
-export function NextStage({ sw }: { sw: number }) {
-  return <div className="stage next" style={stageBox(sw)}><StageCanvas kind="target" /></div>;
-}
 
 /** Problems with the running stream, where they can't be missed. */
 export function StreamAlerts() {
@@ -142,37 +139,6 @@ export function StreamAlerts() {
   if (yt?.broadcast.phase === 'error' && yt.broadcast.error) items.push({ tone: 'bad', text: `YouTube: ${yt.broadcast.error}` });
   if (!items.length) return null;
   return <div className="alerts">{items.map((a, i) => <div key={i} className={`alert ${a.tone}`}><Icon n="warn" s={16} />{a.text}</div>)}</div>;
-}
-
-export function EditCenter() {
-  const scene = useStore((s) => findScene(s.project, s.editSceneId));
-  const liveId = useStore((s) => s.project.liveSceneId);
-  const onAir = scene.id === liveId;
-  const [safe, setSafe] = useSafeZones();
-  return (
-    <div className="stage-area">
-      <StreamAlerts />
-      <div className="stage-bar">
-        <div className="stage-title">
-          <span className="label">Editing</span><strong>{scene.name}</strong>
-          {onAir ? <span className="chip tally xs"><span className="dot" />On air: changes show right away</span> : <span className="chip xs">Not on air</span>}
-        </div>
-        <div className="stage-tools">
-          <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where YouTube's buttons, title and chat cover a vertical live"><Icon n="safe" s={14} />Shorts safe zones</button>
-          {!onAir && <button className="btn sm" onClick={() => actions.putOnAir(scene.id)}>Put on air</button>}
-        </div>
-      </div>
-      <div className="stage-row">
-        <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
-        {!onAir && (
-          <button className="pip" onClick={() => actions.editScene(liveId)} title="Edit the scene that's on air">
-            <span className="chip tally xs"><span className="dot" />On air</span>
-            <Thumb sceneId={liveId} w={76} />
-          </button>
-        )}
-      </div>
-    </div>
-  );
 }
 
 const HEALTH: Record<string, [string, 'ok' | 'warn' | 'bad' | undefined]> = { good: ['Excellent', 'ok'], ok: ['Good', 'ok'], bad: ['Poor', 'bad'], noData: ['No data', undefined], revoked: ['Revoked', 'bad'] };
@@ -203,28 +169,53 @@ export function StatsStrip({ compact }: { compact?: boolean }) {
   );
 }
 
-export function ControlCenter() {
+/**
+ * The studio, like OBS. Studio mode off: one stage with the live scene, edits go
+ * straight to the stream. Studio mode on: Preview (editable) | Transition | Program.
+ */
+export function StudioCenter() {
+  const studio = useStore((s) => s.project.studioMode);
   const live = useStore((s) => findScene(s.project, s.project.liveSceneId));
-  const next = useStore((s) => findScene(s.project, s.project.previewSceneId));
+  const preview = useStore((s) => findScene(s.project, s.project.previewSceneId));
   const transitioning = useStore((s) => !!s.transition);
+  const streaming = BUSY_STATES.includes(useOutputStatus().state);
+  const [safe, setSafe] = useSafeZones();
   return (
     <div className="stage-area">
       <StreamAlerts />
-      <StatsStrip />
-      <div className="monitors">
-        <div className="mon">
-          <div className="mon-label"><span className="chip tally xs"><span className="dot" />On air</span><strong>{live.name}</strong></div>
-          <FitStage>{(sw) => <ProgramStage sw={sw} />}</FitStage>
-        </div>
-        <div className="mon">
-          <div className="mon-label"><span className="chip next xs">Next</span><strong>{next.name}</strong></div>
-          <FitStage>{(sw) => <NextStage sw={sw} />}</FitStage>
-          <div className="take-row">
-            <TransitionPicker />
-            <button className="btn primary take" onClick={actions.take} disabled={next.id === live.id || transitioning}>Take <kbd>Space</kbd></button>
-          </div>
+      {streaming && <StatsStrip compact />}
+      <div className="stage-bar">
+        <label className="studio-toggle" title="Edit a scene in Preview, then put it on air with Transition">
+          <Switch on={studio} onChange={actions.setStudioMode} label="Studio mode" /><strong>Studio mode</strong>
+        </label>
+        <div className="stage-tools">
+          <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where YouTube's buttons, title and chat cover a vertical live"><Icon n="safe" s={14} />Shorts safe zones</button>
         </div>
       </div>
+      {studio ? (
+        <div className="studio-row">
+          <div className="mon">
+            <div className="mon-label"><span className="chip next xs">Preview</span><strong>{preview.name}</strong></div>
+            <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
+          </div>
+          <div className="trans-col">
+            <button className="btn primary trans-btn" onClick={actions.transitionPreview} disabled={transitioning || preview.id === live.id} title="Put the Preview scene on air (Space)">Transition <Icon n="chevron" s={16} /></button>
+            <TransitionPicker vertical />
+            <kbd>Space</kbd>
+          </div>
+          <div className="mon">
+            <div className="mon-label"><span className="chip tally xs"><span className="dot" />Program</span><strong>{live.name}</strong></div>
+            <FitStage>{(sw) => <ProgramStage sw={sw} />}</FitStage>
+          </div>
+        </div>
+      ) : (
+        <div className="studio-row single">
+          <div className="mon">
+            <div className="mon-label"><span className="chip tally xs"><span className="dot" />Live</span><strong>{live.name}</strong><span className="muted small">edits go straight to the stream</span></div>
+            <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
