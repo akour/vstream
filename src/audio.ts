@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { isControl, isEngine } from './mode';
+import { remoteHasChannel, remoteLevel } from './remote';
 import { getState } from './store';
 import type { AudioLayer, Layer, MonitorMode } from './types';
 
@@ -8,6 +10,9 @@ import type { AudioLayer, Layer, MonitorMode } from './types';
  *   plugin PCM ─▶ jitter-buffer player ─▶ volume ─┬─▶ [stream gain] ─▶ stream bus ─▶ MediaRecorder
  *   microphone ─────────────────────────▶ volume ─┤
  *                                                  └─▶ [monitor gain] ─▶ your speakers
+ *
+ * In the engine (no speakers) the monitor mix goes to the studio windows
+ * instead, and the microphone arrives from a studio window as PCM.
  *
  * Stream/monitor gains follow the program: only sources in the live scene are
  * heard, and they cross-fade with scene transitions.
@@ -105,6 +110,8 @@ interface Engine {
   /** Sum of everything that goes to the stream (after per-channel stream gains). */
   mixBus: GainNode;
   streamBus: MediaStreamAudioDestinationNode;
+  /** Where monitored sources go: the speakers, or (engine) a bus sent to the studio windows. */
+  monitorBus: AudioNode;
 }
 
 let engine: Engine | null = null;
@@ -139,7 +146,14 @@ export function startAudio(): Promise<Engine> {
     const mixBus = ctx.createGain();
     const streamBus = ctx.createMediaStreamDestination();
     mixBus.connect(streamBus);
-    engine = { ctx, mixBus, streamBus };
+    let monitorBus: AudioNode = ctx.destination;
+    if (isEngine()) {
+      monitorBus = ctx.createGain();
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      monitorBus.connect(sink).connect(ctx.destination);
+    }
+    engine = { ctx, mixBus, streamBus, monitorBus };
     notify();
     return engine;
   })();
@@ -179,7 +193,7 @@ function makeChannel(e: Engine, input: AudioNode, player?: AudioWorkletNode): Ch
   input.connect(volume);
   volume.connect(meter);
   volume.connect(toStream).connect(e.mixBus);
-  volume.connect(toMonitor).connect(ctx.destination);
+  volume.connect(toMonitor).connect(e.monitorBus);
   return { input, player, volume, toStream, toMonitor, meter, meterBuf: new Float32Array(meter.fftSize) };
 }
 
@@ -240,10 +254,51 @@ export function attachMic(stream: MediaStream) {
 }
 export const detachMic = () => dropChannel(MIC_CHANNEL);
 
-export const hasChannel = (id: string) => channels.has(id);
+export const hasChannel = (id: string) => (isControl() ? remoteHasChannel(id) : channels.has(id));
+
+/** Engine: the microphone of a studio window, as PCM chunks (Int16 stereo 48 kHz). */
+export function pushRemoteMic(pcm: ArrayBuffer) {
+  if (!engine || engine.ctx.state !== 'running') return;
+  let c = channels.get(MIC_CHANNEL);
+  if (!c?.player) {
+    dropChannel(MIC_CHANNEL);
+    const player = new AudioWorkletNode(engine.ctx, 'vss-pcm-player', { numberOfInputs: 0, outputChannelCount: [2] });
+    c = makeChannel(engine, player, player);
+    channels.set(MIC_CHANNEL, c);
+    notify();
+  }
+  c.player!.port.postMessage(pcm, [pcm]);
+}
+
+/** Engine: peak level of every channel, for the studio windows' meters. */
+export function allChannelLevels() {
+  const out: Record<string, number> = {};
+  for (const id of channels.keys()) out[id] = +localLevel(id).toFixed(3);
+  return out;
+}
+
+/** Engine: sends the monitor mix as PCM chunks. Returns a stop function. */
+export function captureMonitorMix(onPcm: (pcm: ArrayBuffer) => void): () => void {
+  if (!engine) throw new Error('Audio engine not started.');
+  return captureFrom(engine.monitorBus, onPcm);
+}
+
+/** Studio window (control mode): plays the engine's monitor mix on this computer's speakers. */
+let monitorPlayer: AudioWorkletNode | null = null;
+export function playRemoteMonitor(pcm: ArrayBuffer) {
+  if (!engine || engine.ctx.state !== 'running') return;
+  if (!monitorPlayer) {
+    monitorPlayer = new AudioWorkletNode(engine.ctx, 'vss-pcm-player', { numberOfInputs: 0, outputChannelCount: [2] });
+    monitorPlayer.connect(engine.ctx.destination);
+  }
+  monitorPlayer.port.postMessage(pcm, [pcm]);
+}
 
 /** Peak level of a channel after its volume, 0..1. */
 export function channelLevel(id: string) {
+  return isControl() ? remoteLevel(id) : localLevel(id);
+}
+function localLevel(id: string) {
   const c = channels.get(id);
   if (!c) return 0;
   c.meter.getFloatTimeDomainData(c.meterBuf);
@@ -302,7 +357,13 @@ export function updateAudioRouting(now: number) {
 /** Starts sending the stream mix as PCM chunks (Int16 stereo, 48 kHz). Returns a stop function. */
 export function captureStreamMix(onPcm: (pcm: ArrayBuffer) => void): () => void {
   if (!engine) throw new Error('Audio engine not started.');
-  const { ctx, mixBus } = engine;
+  return captureFrom(engine.mixBus, onPcm);
+}
+
+function captureFrom(bus: AudioNode, onPcm: (pcm: ArrayBuffer) => void): () => void {
+  if (!engine) throw new Error('Audio engine not started.');
+  const { ctx } = engine;
+  const mixBus = bus;
   const cap = new AudioWorkletNode(ctx, 'vss-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
   const sink = ctx.createGain();
   sink.gain.value = 0; // keeps the capture node pulled by the graph, inaudibly

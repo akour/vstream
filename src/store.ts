@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isEngine } from './mode';
 import {
   CANVAS_H, CANVAS_W,
   type ActiveTransition, type Layer, type LayerPatch, type LayerType, type Project, type Scene,
@@ -52,6 +53,7 @@ export function useStore<T>(select: (s: State) => T): T {
 // ---- persistence (local backend) ----
 let saveTimer: number | undefined;
 function scheduleSave() {
+  if (isEngine()) return; // the engine follows the studio windows; it never saves
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     fetch('/api/project', {

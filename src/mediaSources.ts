@@ -1,6 +1,9 @@
 import Hls from 'hls.js';
 import { useSyncExternalStore } from 'react';
 import { attachMediaElement, onAudioChange, removePluginAudio } from './audio';
+import { sendControl } from './control';
+import { isControl } from './mode';
+import { onRemoteSources, remoteMediaStatus } from './remote';
 import { getState, subscribe } from './store';
 import type { MediaLayer } from './types';
 
@@ -54,7 +57,10 @@ export function debugMedia(id: string) {
   return { status: p.status, t: +v.currentTime.toFixed(2), paused: v.paused, ready: v.readyState, size: `${v.videoWidth}x${v.videoHeight}`, muted: v.muted,
     buffered: b.length ? `${b.start(0).toFixed(1)}-${b.end(b.length - 1).toFixed(1)}` : '', dropped: v.getVideoPlaybackQuality?.().droppedVideoFrames, total: v.getVideoPlaybackQuality?.().totalVideoFrames };
 }
-export const mediaStatus = (id: string): MediaStatus => players.get(id)?.status ?? { state: 'idle' };
+export const mediaStatus = (id: string): MediaStatus => (isControl() ? remoteMediaStatus(id) : players.get(id)?.status ?? { state: 'idle' });
+onRemoteSources(notify);
+/** Engine: every media layer's status, for the studio windows. */
+export const allMediaStatuses = () => Object.fromEntries([...players].map(([id, p]) => [id, p.status]));
 
 function makeVideo() {
   const v = document.createElement('video');
@@ -168,6 +174,7 @@ function release(id: string) {
 }
 
 export function reloadMedia(id: string) {
+  if (isControl()) return sendControl({ type: 'cmd', name: 'reloadMedia', id });
   const p = players.get(id);
   if (!p) return;
   fetch(`/api/media/${encodeURIComponent(id)}/restart`, { method: 'POST' }).catch(() => {});

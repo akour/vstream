@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { attachMic, audioRenders, captureStreamMix, detachMic, startAudio } from './audio';
+import { onControl, sendControl } from './control';
 import { onProgramFrame, programCanvas } from './engine';
+import { startMicSender, stopMicSender } from './micSender';
+import { isControl } from './mode';
 import { FPS } from './types';
 
 /**
@@ -253,6 +256,7 @@ function finish(s: Session) {
  * resume: rejoin a stream that is already running (never starts a new one).
  */
 export async function startOutput({ micDeviceId, quality = 1280 }: { micDeviceId: string | null; quality?: number }, resume = false) {
+  if (isControl()) return controlStart(micDeviceId, quality, resume);
   if (session) return;
   const s: Session = (session = { opts: { micDeviceId, quality }, audioOk: false, ending: false, over: false });
   if (!resume) set({ state: 'connecting' });
@@ -271,6 +275,10 @@ export async function startOutput({ micDeviceId, quality = 1280 }: { micDeviceId
 
 /** On opening vStream: if a stream is running, rejoin it. */
 export async function rejoinIfLive(opts: { micDeviceId: string | null; quality: number }) {
+  if (isControl()) {
+    controlMic = opts.micDeviceId;
+    return;
+  }
   if (session) return;
   try {
     const st = await fetch('/api/stream/status').then((r) => r.json());
@@ -283,6 +291,11 @@ export async function rejoinIfLive(opts: { micDeviceId: string | null; quality: 
 
 /** End stream: the only way this window ends a stream. */
 export function stopOutput() {
+  if (isControl()) {
+    set({ ...status, state: 'stopping' });
+    sendControl({ type: 'stop' });
+    return;
+  }
   const s = session;
   if (!s) { // this window isn't attached (yet): end it in the backend directly
     set({ ...status, state: 'stopping' });
@@ -301,3 +314,44 @@ export function stopOutput() {
     }
   });
 }
+
+// ---- control mode: the engine makes the stream; this window starts/stops it and sends the mic ----
+
+let controlMic: string | null = null;
+let controlWired = false;
+
+async function syncMic() {
+  if (BUSY_STATES.includes(status.state) && status.state !== 'stopping' && controlMic !== null) {
+    const err = await startMicSender(controlMic);
+    set({ ...status, notice: err || (status.notice?.startsWith('Microphone') ? '' : status.notice) });
+  } else stopMicSender();
+}
+
+/** Control mode: the engine's output status. */
+export function wireControlOutput() {
+  if (controlWired) return;
+  controlWired = true;
+  onControl((msg) => {
+    if (msg.type !== 'status') return;
+    set({ ...msg.status, rejoining: false });
+    void syncMic();
+  });
+}
+
+async function controlStart(micDeviceId: string | null, quality: number, resume: boolean) {
+  controlMic = micDeviceId;
+  if (resume) return;
+  if (micDeviceId !== null) {
+    const err = await startMicSender(micDeviceId); // ask for the mic now (and show a clear error), not after going live
+    if (err) return set({ state: 'failed', error: err });
+  }
+  set({ state: 'connecting' });
+  sendControl({ type: 'start', quality });
+}
+
+/** Engine: report every output status change to the studio windows. */
+export function onOutputStatus(fn: (s: OutputStatus) => void) {
+  listeners.add(() => fn(status));
+  fn(status);
+}
+export const outputStatusNow = () => status;

@@ -12,6 +12,7 @@ import { mountGames } from './games/routes.mjs';
 import { MEDIA_DIR, createMediaHost } from './media.mjs';
 import { versionStatus } from './version.mjs';
 import { cleanUpData } from './cleanup.mjs';
+import { createEngineHost } from './engine-host.mjs';
 
 const DEV = process.argv.includes('--dev');
 const HOST = '127.0.0.1'; // local only: never exposed to the network
@@ -39,6 +40,7 @@ const ingest = createIngest({
   },
 });
 const plugins = createPluginHost({ baseUrl: `http://${HOST}:${PORT}` });
+const engine = createEngineHost({ baseUrl: `http://${HOST}:${PORT}` });
 const media = createMediaHost();
 
 const IMAGE_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
@@ -63,7 +65,15 @@ app.put('/api/project', express.json({ limit: '5mb' }), wrap(async (req, res) =>
 
 app.get('/api/version', (_req, res) => res.json(versionStatus()));
 app.get('/api/settings', wrap(async (_req, res) => res.json(publicSettings(await loadSettings()))));
-app.put('/api/settings', express.json(), wrap(async (req, res) => res.json(publicSettings(await updateSettings(req.body || {})))));
+app.put('/api/settings', express.json(), wrap(async (req, res) => {
+  const patch = req.body || {};
+  const before = await loadSettings();
+  const switching = patch.engine !== undefined && patch.engine !== before.engine;
+  if (switching && ingest.active()) throw new Error('End the stream first, then switch where it runs.');
+  const next = await updateSettings(patch);
+  if (switching) await engine.setWanted(next.engine !== 'window');
+  res.json(publicSettings(next));
+}));
 
 app.get('/api/stream/status', (_req, res) => res.json(ingest.status()));
 /** End stream (used when the studio window isn't connected to the output, e.g. while rejoining). */
@@ -106,6 +116,7 @@ let diag = null;
 app.post('/api/diag', express.json(), (req, res) => { diag = { at: new Date().toISOString(), ...req.body }; res.json({ ok: true }); });
 app.get('/api/diag', (_req, res) => res.json({ studio: diag, output: ingest.status(), plugins: plugins.stats() }));
 
+app.get('/api/engine', (_req, res) => res.json(engine.status()));
 app.get('/api/plugins/stats', (_req, res) => res.json(plugins.stats()));
 
 games = await mountGames(app, { wrap, baseUrl: `http://${HOST}:${PORT}`, ingest });
@@ -125,7 +136,7 @@ games.youtube.onBroadcastEnded(() => ingest.stop('external'));
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
 server.on('upgrade', async (req, socket, head) => {
   const url = new URL(req.url, 'http://localhost');
-  if (!['/ws/ingest', '/ws/plugin', '/ws/events'].includes(url.pathname)) return; // others (e.g. Vite HMR) are handled elsewhere
+  if (!['/ws/ingest', '/ws/plugin', '/ws/events', '/ws/control'].includes(url.pathname)) return; // others (e.g. Vite HMR) are handled elsewhere
   const origin = req.headers.origin || '';
   if (origin !== `http://${req.headers.host}`) { // block other websites from driving the studio
     socket.destroy();
@@ -133,6 +144,10 @@ server.on('upgrade', async (req, socket, head) => {
   }
   if (url.pathname === '/ws/events') {
     wss.handleUpgrade(req, socket, head, (ws) => games.attachEvents(ws, url.searchParams.get('role')));
+    return;
+  }
+  if (url.pathname === '/ws/control') {
+    wss.handleUpgrade(req, socket, head, (ws) => engine.attach(ws, url.searchParams.get('role'), url.searchParams.get('token')));
     return;
   }
   if (url.pathname === '/ws/plugin') {
@@ -175,10 +190,15 @@ if (DEV) {
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
+    await engine.shutdown().catch(() => {});
     await plugins.shutdown().catch(() => {});
     await media.shutdown().catch(() => {});
     process.exit(0);
   });
 }
 
-server.listen(PORT, HOST, () => console.log(`vStream → http://${HOST}:${PORT}${DEV ? ' (dev)' : ''}`));
+server.listen(PORT, HOST, () => {
+  console.log(`vStream → http://${HOST}:${PORT}${DEV ? ' (dev)' : ''}`);
+  // The engine loads the studio page from this server, so start it once we listen.
+  loadSettings().then((s) => engine.setWanted(s.engine !== 'window'));
+});

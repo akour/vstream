@@ -12,6 +12,9 @@ const DEFAULTS = {
   // Height the browser encodes at (width = 9/16 of it). Chrome on Linux has only a
   // software H.264 encoder: 1280 keeps 30 fps with headroom; 1920 needs a strong CPU.
   quality: 1280,
+  // 'server': the vStream engine on this machine makes the stream; the studio window is a remote control.
+  // 'window': the studio window makes the stream itself (the older way).
+  engine: 'server',
 };
 const ENCODERS = ['libx264', 'h264_nvenc', 'h264_vaapi'];
 
@@ -64,6 +67,10 @@ export async function updateSettings(patch) {
     const v = Number(patch.videoBitrateKbps);
     if (!Number.isFinite(v) || v < 1000 || v > 20000) throw new Error('Video bitrate must be 1000–20000 kbps.');
     next.videoBitrateKbps = Math.round(v);
+  }
+  if (patch.engine !== undefined) {
+    if (!['server', 'window'].includes(patch.engine)) throw new Error('Unknown engine setting.');
+    next.engine = patch.engine;
   }
   await writeJson(FILE, next, 0o600);
   return next;

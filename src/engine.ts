@@ -1,4 +1,6 @@
 import { updateAudioRouting } from './audio';
+import { isControl, isEngine } from './mode';
+import { remoteFrame, remoteVersion } from './remote';
 import { drawScene, renderFrame } from './renderer';
 import { actions, editingSceneId, findScene, getState } from './store';
 import { CANVAS_H, CANVAS_W, FPS } from './types';
@@ -7,6 +9,10 @@ import { CANVAS_H, CANVAS_W, FPS } from './types';
  * One render loop draws every canvas:
  *  - the full-resolution program canvas (what goes to the stream; no placeholders)
  *  - any number of on-screen views (editor/preview, program monitor)
+ *
+ * In the studio window while the engine runs on the backend ('control' mode),
+ * nothing is drawn here: the views show the engine's preview pictures.
+ * The engine itself skips drawing while no window watches and nothing streams.
  *
  * The clock runs in a Web Worker because the browser throttles main-thread
  * timers and requestAnimationFrame when the tab is hidden, which would freeze
@@ -63,6 +69,30 @@ export function renderPerf() {
   };
 }
 
+/** Engine only: set by the engine runtime (no windows open and nothing streaming → don't draw). */
+let engineIdle = false;
+export function setEngineIdle(idle: boolean) { engineIdle = idle; }
+
+let drawnRemote = -1;
+const drawnSize = new Map<HTMLCanvasElement, string>();
+/** Control mode: show the engine's pictures (only redrawn when a new one arrived or the view resized). */
+function drawRemoteViews(editingLive: boolean) {
+  const v = remoteVersion();
+  for (const [canvas, kind] of views) {
+    if (!canvas.isConnected || canvas.clientWidth === 0) continue;
+    sizeView(canvas);
+    const size = `${canvas.width}x${canvas.height}`;
+    if (v === drawnRemote && drawnSize.get(canvas) === size) continue;
+    drawnSize.set(canvas, size);
+    const img = remoteFrame(kind === 'program' || editingLive ? 'program' : 'edit');
+    const ctx = canvas.getContext('2d', { alpha: false })!;
+    ctx.fillStyle = '#0b0d14';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (img) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  }
+  drawnRemote = v;
+}
+
 function tick() {
   const { project, transition } = getState();
   const now = performance.now();
@@ -81,6 +111,14 @@ function tick() {
     }
   }
   const live = findScene(project, project.liveSceneId);
+  if (isControl()) {
+    drawRemoteViews(!transition && editingSceneId(project) === live.id);
+    return;
+  }
+  if (isEngine() && engineIdle && !transition) {
+    updateAudioRouting(now);
+    return;
+  }
   const programOpts = transition
     ? { transition: { t: transition, from: findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
     : { scene: live };

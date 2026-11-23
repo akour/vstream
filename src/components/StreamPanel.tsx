@@ -3,6 +3,8 @@ import { listDevices } from '../media';
 import { renderPerf } from '../engine';
 import { BUSY_STATES, outputPerf, rejoinIfLive, startOutput, stopOutput, useOutputStatus } from '../output';
 import { useYoutube } from '../games';
+import { useEngineInfo } from '../control';
+import { isControl } from '../mode';
 import { BroadcastStatus, YoutubeAccount } from './YoutubeAccount';
 
 interface Settings {
@@ -14,6 +16,7 @@ interface Settings {
   encoder: 'libx264' | 'h264_nvenc' | 'h264_vaapi';
   videoBitrateKbps: number;
   quality: 1280 | 1920;
+  engine: 'server' | 'window';
 }
 
 const MIC_KEY = 'vss.micDeviceId';
@@ -21,16 +24,46 @@ const MIC_KEY = 'vss.micDeviceId';
 /** Live pipeline health, refreshed every second. */
 function PerfLine({ running }: { running: boolean }) {
   const [, setN] = useState(0);
+  const [remote, setRemote] = useState<{ render: ReturnType<typeof renderPerf>; output: typeof outputPerf } | null>(null);
   useEffect(() => {
-    const t = setInterval(() => setN((n) => n + 1), 1000);
+    const t = setInterval(() => {
+      setN((n) => n + 1);
+      // Control mode: the engine's numbers (it reports them to the backend).
+      if (isControl()) fetch('/api/diag').then((r) => r.json()).then((d) => setRemote(d.studio?.render ? d.studio : null)).catch(() => {});
+    }, 1000);
     return () => clearInterval(t);
   }, []);
-  const r = renderPerf();
+  if (isControl() && !remote) return null;
+  const r = isControl() ? remote!.render : renderPerf();
+  const o = isControl() ? remote!.output : outputPerf;
   const bad = r.fps < 28 || r.late > 5;
   return (
     <div className={`hint${bad ? ' warn' : ''}`}>
-      Render {r.fps} fps · {r.late}% late ticks · worst gap {r.worstMs} ms
-      {running && ` · fresh frames ${outputPerf.sent}, held ${outputPerf.dropped}`}
+      {isControl() ? 'Engine' : 'Render'} {r.fps} fps · {r.late}% late ticks · worst gap {r.worstMs} ms
+      {running && ` · fresh frames ${o.sent}, held ${o.dropped}`}
+    </div>
+  );
+}
+
+/** Where the stream is made: the vStream engine on the backend, or this window. */
+function EngineRow({ settings, busy, save }: { settings: Settings; busy: boolean; save: (p: Partial<Settings>) => Promise<unknown> }) {
+  const info = useEngineInfo();
+  const label = { running: '● running', starting: 'starting…', down: 'not running', unknown: 'connecting…' }[info.state];
+  return (
+    <div className="engine-row">
+      <label className="field"><span>Stream made by</span>
+        <select value={settings.engine} disabled={busy}
+          title={busy ? 'End the stream first, then switch.' : undefined}
+          onChange={async (e) => { await save({ engine: e.target.value as Settings['engine'] }); location.reload(); }}>
+          <option value="server">vStream engine (recommended)</option>
+          <option value="window">This window</option>
+        </select>
+      </label>
+      {settings.engine === 'server' && (
+        <p className={`hint${info.state === 'running' ? '' : ' warn'}`}>
+          Engine {label}{info.error ? ` · ${info.error}` : ''}. It draws and streams in the background, so this window only controls it, and closing it never affects the stream.
+        </p>
+      )}
     </div>
   );
 }
@@ -55,7 +88,7 @@ export function StreamPanel() {
   }, [!!settings]);
   // Closing the window doesn't end the stream, but say so before it happens.
   useEffect(() => {
-    if (!busy) return;
+    if (!busy || isControl()) return; // with the engine, closing this window is harmless
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -185,8 +218,9 @@ export function StreamPanel() {
           {status.notice && <div className="warn">{status.notice}</div>}
         </div>
         <PerfLine running={busy} />
+        <EngineRow settings={settings} busy={busy} save={save} />
         {error && <p className="warn">{error}</p>}
-        <p className="hint">Only “End stream” here, or ending the broadcast on YouTube, ends a stream. If this window closes or reloads, the stream stays up (viewers see the last frame) until you open vStream again.</p>
+        {!isControl() && <p className="hint">Only “End stream” here, or ending the broadcast on YouTube, ends a stream. If this window closes or reloads, the stream stays up (viewers see the last frame) until you open vStream again.</p>}
       </div>
     </section>
   );

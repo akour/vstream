@@ -13,8 +13,8 @@ import puppeteer from 'puppeteer-core';
  * window, so tabs sharing a window would freeze.
  *
  * Capturing is most of the cost (every frame is read back and compressed), so
- * a page is only captured while a studio shows it (layers in other scenes keep
- * running, just without frames), and at most at the stream's 30 fps.
+ * a page is only captured while a studio shows it, and at most at the stream's
+ * 30 fps. A page nobody shows is frozen (keeps its state, uses no CPU).
  */
 
 const IDLE_CLOSE_MS = 15_000;
@@ -130,6 +130,8 @@ export function createPluginHost({ baseUrl }) {
     page.on('pageerror', (e) => broadcastStatus(s, { warning: String(e.message || e).slice(0, 200) }));
     s.page = page;
     s.cdp = cdp;
+    s.windowId = null;
+    s.frozen = false;
   }
 
   async function injectCss(s) {
@@ -178,6 +180,7 @@ export function createPluginHost({ baseUrl }) {
           await injectCss(s);
         }
         s.applied = { ...want };
+        syncCapture(s); // freeze it if nobody shows it
         // Nudge a repaint so a fresh frame arrives even for static pages.
         await s.page.evaluate(() => document.documentElement.style.setProperty('--vss-tick', String(Date.now()))).catch(() => {});
       } catch (e) {
@@ -210,12 +213,43 @@ export function createPluginHost({ baseUrl }) {
     s.queue = s.queue.then(async () => {
       if (!s.page || !s.cdp || !s.applied) return; // apply() starts it once the page is ready
       const on = wanted(s);
-      if (on === s.capturing) return;
-      if (!on) return stopCapture(s);
+      if (on === s.capturing && (on || s.frozen)) return;
+      if (!on) {
+        await stopCapture(s);
+        await setFrozen(s, true);
+        s.frozen = true;
+        return;
+      }
+      if (s.frozen) {
+        await setFrozen(s, false);
+        s.frozen = false;
+      }
       await startCapture(s, s.applied);
       // Nudge a repaint so a fresh frame arrives even for static pages.
       await s.page.evaluate(() => document.documentElement.style.setProperty('--vss-tick', String(Date.now()))).catch(() => {});
     }).catch(() => {});
+  }
+
+  /**
+   * Nobody shows the page: minimize its window and freeze it (no animations,
+   * timers or drawing; its state is kept) until it's needed again. Chromium
+   * only freezes hidden pages, hence the minimize.
+   */
+  async function setFrozen(s, frozen) {
+    try {
+      const ctl = await controlSession(await browser());
+      if (s.windowId == null) {
+        const { targetInfo } = await s.cdp.send('Target.getTargetInfo');
+        s.windowId = (await ctl.send('Browser.getWindowForTarget', { targetId: targetInfo.targetId })).windowId;
+      }
+      if (frozen) {
+        await ctl.send('Browser.setWindowBounds', { windowId: s.windowId, bounds: { windowState: 'minimized' } });
+        await s.cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+      } else {
+        await s.cdp.send('Page.setWebLifecycleState', { state: 'active' });
+        await ctl.send('Browser.setWindowBounds', { windowId: s.windowId, bounds: { windowState: 'normal' } });
+      }
+    } catch { /* best effort: an unfrozen page only costs some CPU */ }
   }
 
   async function close(s) {

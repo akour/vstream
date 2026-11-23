@@ -10,6 +10,15 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.6.0 — Stream without a browser window (2026-11-23)
+- New **vStream engine**: the backend runs the studio in a hidden browser that draws the program on the graphics chip, mixes the audio and streams. The studio window is now a remote control: it shows the engine's picture (10 fps preview), edits scenes, and sends your microphone. It draws and encodes nothing itself.
+- Closing or reloading the studio window never affects the stream, and a stream keeps going (and is picked up again) when the app restarts.
+- Monitor audio from the engine plays on this computer's speakers; the mixer's meters show the engine's levels.
+- With no window open and nothing streaming, the engine stops drawing and plugin pages are frozen: about 0.1 CPU thread when idle.
+- Plugin pages nobody shows are frozen (state kept, no CPU) instead of only not captured.
+- Stream panel: "Stream made by" switches between the engine (default) and this window (the old way).
+- Camera and screen-capture layers don't work in the engine yet (it has no camera or screen); use "This window" for those.
+
 ## 0.5.2 — One less game (2026-11-23)
 - A chat game is removed completely: its code, its buttons and settings, its layers and scenes in your saved project (a backup copy is kept), and its saved scores. The games are now Trivia and Fan Cards.
 

@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { hasChannel, onAudioChange, pluginAudioPort, removePluginAudio } from './audio';
+import { sendControl } from './control';
+import { isControl } from './mode';
+import { onRemoteSources, remotePluginStatus } from './remote';
 import { getState, subscribe } from './store';
 import { CANVAS_H, CANVAS_W, type PluginLayer } from './types';
 
@@ -55,7 +58,10 @@ export function usePluginsVersion() {
 }
 
 export const pluginFrame = (id: string) => conns.get(id)?.bitmap ?? null;
-export const pluginStatus = (id: string): PluginStatus => conns.get(id)?.status ?? { state: 'connecting' };
+export const pluginStatus = (id: string): PluginStatus => (isControl() ? remotePluginStatus(id) : conns.get(id)?.status ?? { state: 'connecting' });
+onRemoteSources(notify);
+/** Engine: every plugin layer's status, for the studio windows. */
+export const allPluginStatuses = () => Object.fromEntries([...conns].map(([id, c]) => [id, c.status]));
 
 export function pluginUrl(l: PluginLayer) {
   if (!l.pluginId) return l.url.trim();
@@ -95,8 +101,17 @@ function attachAudio() {
   }
 }
 
+/** Engine with nothing to draw for (no window open, nothing streaming): no plugin frames at all. */
+let paused = false;
+export function setPluginsPaused(on: boolean) {
+  if (paused === on) return;
+  paused = on;
+  if (getState().loaded) sync();
+}
+
 /** Scenes whose plugin layers are on screen right now. */
 function shownScenes() {
+  if (paused) return new Set<string>();
   const { project: p, transition: t } = getState();
   return new Set([p.liveSceneId, p.studioMode ? p.previewSceneId : '', t?.toId ?? '', t?.fromId ?? ''].filter(Boolean));
 }
@@ -146,6 +161,7 @@ function sync() {
 }
 
 export function reloadPlugin(id: string) {
+  if (isControl()) return sendControl({ type: 'cmd', name: 'reloadPlugin', id });
   const c = conns.get(id);
   if (!c) return;
   clearTimeout(c.sendTimer);
