@@ -1,0 +1,2085 @@
+<title>vStream Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  /* Layout: a broadcast desk. Scenes rail · 9:16 stage · context panel; phones get the stage on top and a tab bar.
+     One deliberate dark theme: it's a video control room people sit in for hours. */
+  --bg:#090C11; --panel:#0F131A; --raised:#161B24; --sunken:#0A0D13; --hover:#1C2230;
+  --line:#212835; --line-strong:#2E3646;
+  --text:#E8ECF2; --text-2:#A3ACBB; --text-3:#6A7487;
+  --cue:#F5B544; --cue-ink:#1F1604; --cue-soft:rgba(245,181,68,.14);
+  --tally:#FF4646; --tally-soft:rgba(255,70,70,.15); --on-tally:#FFFFFF;
+  --next:#35D49A; --next-soft:rgba(53,212,154,.14);
+  --warn:#FF9F43; --warn-soft:rgba(255,159,67,.12);
+  --info:#7FA6FF; --info-soft:rgba(127,166,255,.16);
+  --member:#2FB14A; --mod:#6E8EF7;
+  --stage-bg:#000000; --stage-fg:#FFFFFF;
+  --scrim:rgba(4,6,10,.66); --shadow:0 24px 70px -24px rgba(0,0,0,.85);
+  --f-display:'Archivo','Arial Narrow',system-ui,sans-serif;
+  --f-body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
+button:disabled{cursor:not-allowed}
+input,select,textarea{background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:0 10px;height:34px;width:100%;min-width:0;outline:none;transition:border-color .15s}
+textarea{height:auto;padding:8px 10px;resize:vertical;line-height:1.4}
+input:focus,select:focus,textarea:focus{border-color:var(--cue)}
+input[type=range]{height:22px;padding:0;background:none;border:0;accent-color:var(--cue)}
+input[type=number]{font-family:var(--f-mono);font-size:12.5px;padding:0 6px}
+input.file{height:auto;padding:8px;font-size:12.5px}
+:focus-visible{outline:2px solid var(--cue);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+h1,h2,h3{margin:0;text-wrap:balance}
+p{margin:0}
+ol,ul{margin:0;padding:0}
+kbd{font:600 10.5px/1 var(--f-mono);padding:3px 5px;border-radius:5px;border:1px solid currentColor;opacity:.7}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--text-2)}.small{font-size:12.5px}.strong{font-weight:600}
+.label{font-family:var(--f-display);font-stretch:118%;font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.link{color:var(--cue);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.spacer{flex:1}
+
+/* buttons, chips, controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:10px;background:var(--raised);border:1px solid var(--line);font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s,filter .15s}
+.btn:hover:not(:disabled){background:var(--hover);border-color:var(--line-strong)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.42}
+.btn.primary{background:var(--cue);color:var(--cue-ink);border-color:transparent}
+.btn.primary:hover:not(:disabled){background:var(--cue);filter:brightness(1.08)}
+.btn.live{background:var(--tally);color:var(--on-tally);border-color:transparent}
+.btn.live:hover:not(:disabled){background:var(--tally);filter:brightness(1.08)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover:not(:disabled){background:var(--hover)}
+.btn.sm{height:30px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn.lg{height:46px;padding:0 20px;font-size:15px;border-radius:12px}
+.btn.danger-t{color:var(--tally)}
+.icon-btn{width:30px;height:30px;display:inline-grid;place-items:center;border-radius:8px;color:var(--text-2);flex:none}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.icon-btn.on{color:var(--cue)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--raised);color:var(--text-2);border:1px solid var(--line);white-space:nowrap}
+.chip.xs{height:20px;padding:0 7px;font-size:11px}
+.chip.tally{background:var(--tally-soft);color:var(--tally);border-color:transparent}
+.chip.next{background:var(--next-soft);color:var(--next);border-color:transparent}
+.chip.cue{background:var(--cue-soft);color:var(--cue);border-color:transparent}
+button.chip:hover{border-color:var(--line-strong);color:var(--text)}
+.chip.toggle[aria-pressed=true]{background:var(--info-soft);color:var(--info);border-color:transparent}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.dot.pulse{animation:pulse 1.6s ease-in-out infinite}
+.dot.ok{color:var(--next)}.dot.warm{color:var(--cue)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;display:inline-block;flex:none}
+.switch{position:relative;width:38px;height:22px;border-radius:999px;background:var(--line-strong);transition:background .2s;flex:none}
+.switch .knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .2s}
+.switch.on{background:var(--cue)}
+.switch.on .knob{transform:translateX(16px);background:var(--cue-ink)}
+.seg{display:inline-flex;background:var(--sunken);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;max-width:100%}
+.seg button{height:30px;padding:0 12px;border-radius:7px;font-weight:600;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--raised);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.seg.sm button{height:24px;padding:0 9px;font-size:12px}
+.seg.full{display:flex;width:100%}
+.seg.full button{flex:1;min-width:0}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:24px;height:24px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.sw.on{outline:2px solid var(--cue);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field-l{font-size:12px;font-weight:600;color:var(--text-2);display:flex;justify-content:space-between;gap:8px}
+.field-h{font-size:12px;color:var(--text-3)}
+.field-err{font-size:12px;color:var(--tally)}
+.input-row{display:flex;gap:6px}
+.form{display:flex;flex-direction:column;gap:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.num-f{display:flex;flex-direction:column;gap:4px;font:600 10.5px/1 var(--f-mono);color:var(--text-3)}
+.num-f input{height:30px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.opt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-2)}
+.sub-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.note{display:flex;gap:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;background:var(--raised);color:var(--text-2)}
+.note.warn{background:var(--warn-soft);color:var(--text)}
+.note.warn>svg{color:var(--warn);flex:none;margin-top:2px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:var(--text-2);padding:28px 20px;font-size:13px;line-height:1.5}
+.empty svg{color:var(--text-3);margin-bottom:4px}
+.empty strong{color:var(--text)}
+.empty.sm{padding:16px 12px}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 var(--f-body);background:hsl(var(--hue,28) 45% 30%);color:hsl(var(--hue,28) 80% 88%);flex:none}
+.av.lg{width:44px;height:44px;font-size:15px}
+.role{font:700 9px/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;padding:3px 5px;border-radius:4px;border:1px solid currentColor}
+.role.member{color:var(--member)}.role.mod{color:var(--mod)}.role.host{color:var(--cue)}
+
+/* app frame */
+.app{height:100%;display:flex;flex-direction:column}
+.top{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;height:58px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.top-l{display:flex;align-items:center;gap:14px;min-width:0}
+.top-r{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:9px;font-family:var(--f-display);font-stretch:125%;font-weight:800;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.mark{width:13px;height:22px;border:2px solid currentColor;border-radius:4px;position:relative;flex:none}
+.mark::after{content:"";position:absolute;left:50%;top:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--tally)}
+.top-ch{color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:14px;border-left:1px solid var(--line)}
+.modes{display:flex;background:var(--sunken);border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+.modes button{height:32px;padding:0 14px;border-radius:8px;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:7px}
+.modes button:hover{color:var(--text)}
+.modes button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.modes button[aria-pressed=true] svg{color:var(--cue)}
+.engine .mono{color:var(--text-3)}
+.livectl{display:flex;align-items:center;gap:8px}
+.livechip{height:32px;padding:0 12px;font-size:13px}
+.livechip .sep{width:1px;height:14px;background:currentColor;opacity:.35}
+.rec-dot{width:9px;height:9px;border-radius:50%;background:var(--tally);box-shadow:0 0 0 3px rgba(31,22,4,.25)}
+.avatar-btn{border-radius:50%}
+.avatar-btn .av{width:32px;height:32px}
+.acct-wrap,.add-wrap{position:relative}
+
+/* studio grid */
+.studio{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr) 372px}
+.rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:14px 12px 12px max(16px,env(safe-area-inset-left,0px))}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin-bottom:8px}
+.scene-list{list-style:none;display:flex;flex-direction:column;gap:4px;overflow:auto;flex:1;min-height:0;margin:0 -4px;padding:2px 4px}
+.scene-row{position:relative;display:flex;align-items:center;border-radius:12px;border:1px solid transparent}
+.scene-row:hover{background:var(--raised)}
+.scene-row.active{background:var(--raised);border-color:var(--line-strong)}
+.scene-hit{flex:1;display:flex;align-items:center;gap:11px;padding:6px;min-width:0;border-radius:12px}
+.scene-rename{flex:1;display:flex;align-items:center;gap:11px;padding:6px}
+.scene-rename input{height:30px}
+.thumb{position:relative;display:block;flex:none;border-radius:6px;overflow:hidden;background:var(--stage-bg);box-shadow:0 0 0 1px var(--line-strong)}
+.onair>.scene-hit .thumb,.m-scene.onair .thumb{box-shadow:0 0 0 2px var(--tally)}
+.isnext>.scene-hit .thumb,.m-scene.isnext .thumb{box-shadow:0 0 0 2px var(--next)}
+.scene-meta{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.scene-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene-sub{font-size:12px;color:var(--text-3)}
+.scene-key{color:var(--text-3);margin-right:4px}
+.scene-more{position:absolute;right:6px;top:6px;opacity:0;background:var(--panel)}
+.scene-row:hover .scene-more,.scene-more:focus-visible,.scene-more[aria-expanded=true]{opacity:1}
+.scene-menu{left:40px;top:40px;min-width:200px}
+.rail-foot{padding-top:10px;border-top:1px solid var(--line);margin-top:10px;font-size:12px;color:var(--text-3);line-height:1.5}
+
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.stage-area{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 18px 12px}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stage-title{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.stage-title strong{font-family:var(--f-display);font-stretch:112%;font-size:17px}
+.stage-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stage-row{flex:1;min-height:0;display:flex;gap:16px;position:relative}
+.fit{flex:1;min-width:0;min-height:0;display:grid;place-items:center;position:relative}
+.stage{position:relative;overflow:hidden;background:var(--stage-bg);box-shadow:0 0 0 1px var(--line-strong),var(--shadow);isolation:isolate}
+.stage.tally{box-shadow:0 0 0 2px var(--tally),0 0 0 7px var(--tally-soft),var(--shadow)}
+.stage.next{box-shadow:0 0 0 2px var(--next),0 0 0 7px var(--next-soft),var(--shadow)}
+.pip{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:12px;background:var(--panel);border:1px solid var(--line);z-index:2}
+.pip:hover{border-color:var(--line-strong)}
+.pip .thumb{box-shadow:0 0 0 2px var(--tally)}
+.monitors{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px}
+.mon{display:flex;flex-direction:column;min-height:0;gap:10px}
+.mon-label{display:flex;align-items:center;gap:8px;min-height:24px;justify-content:center}
+.mon-label strong{font-family:var(--f-display);font-stretch:112%}
+.take-row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.btn.take{min-width:128px}
+.btn.take kbd{border-color:currentColor}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;flex:none}
+.strip>div{background:var(--panel);padding:10px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.strip strong{font-family:var(--f-mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.strip strong.ok{color:var(--next)}
+.strip-row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.strip-sub{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip.compact{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
+.spark{display:block;flex:none}
+
+/* mixer */
+.mixer{flex:none;display:flex;align-items:center;gap:18px;padding:10px 18px;border-top:1px solid var(--line);background:var(--panel);overflow-x:auto}
+.mixer>.label{flex:none}
+.mixer-chans{display:flex;gap:18px}
+.chan{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:4px;width:186px;flex:none}
+.chan-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chan-v{font:600 11px/1 var(--f-mono);color:var(--text-3)}
+.chan input[type=range]{grid-column:2/4;height:16px}
+.chan .meter{grid-column:2/4}
+.chan .icon-btn{grid-row:1/3;width:28px;height:28px}
+.chan .icon-btn.muted{color:var(--tally)}
+.meter{height:5px;border-radius:3px;background:var(--sunken);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.meter-fill{height:100%;background:linear-gradient(90deg,var(--next) 0 64%,var(--cue) 64% 86%,var(--tally) 86%);clip-path:inset(0 100% 0 0)}
+
+/* context panel */
+.ctx{background:var(--panel);border-left:1px solid var(--line);min-height:0;display:flex;flex-direction:column;padding-right:env(safe-area-inset-right,0px)}
+.ctx-inner{flex:1;min-height:0;display:flex;flex-direction:column}
+.sec{padding:14px 16px;display:flex;flex-direction:column;min-height:0}
+.sec+.sec{border-top:1px solid var(--line)}
+.sec.layers{flex:0 1 auto;max-height:44%}
+.sec.props{flex:1;overflow:auto}
+.layer-list{list-style:none;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -6px;padding:0 6px}
+.layer-row{display:flex;align-items:center;gap:2px;border-radius:9px;padding-right:4px}
+.layer-row:hover{background:var(--raised)}
+.layer-row.sel{background:var(--cue-soft)}
+.layer-row.hidden .layer-name{color:var(--text-3)}
+.layer-hit{flex:1;display:flex;align-items:center;gap:10px;padding:6px 8px;min-width:0}
+.layer-ico{width:26px;height:26px;display:grid;place-items:center;border-radius:7px;background:var(--raised);color:var(--text-2);flex:none}
+.layer-row.sel .layer-ico{background:var(--cue);color:var(--cue-ink)}
+.layer-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-actions{display:flex;gap:2px}
+.icon-btn.danger:hover{color:var(--tally)}
+.tips{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--text-2);padding:12px;border-radius:10px;background:var(--sunken);border:1px solid var(--line)}
+.bg-swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.bg-sw{aspect-ratio:9/16;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.bg-sw.on{outline:2px solid var(--cue);outline-offset:2px}
+.tabs{display:flex;gap:2px;padding:6px 12px 0 12px;border-bottom:1px solid var(--line);flex:none}
+.tab{position:relative;height:42px;padding:0 12px;font-weight:600;color:var(--text-2);display:inline-flex;align-items:center;gap:7px}
+.tab:hover{color:var(--text)}
+.tab[aria-selected=true]{color:var(--text)}
+.tab[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--cue);border-radius:2px}
+.tab .count{font:600 10.5px/1 var(--f-mono);padding:3px 6px;border-radius:999px;background:var(--raised);color:var(--text-2)}
+.tab-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+
+/* chat */
+.chat{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.rehearse{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--sunken);flex:none}
+.rehearse>div{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--text-2)}
+.rehearse strong{color:var(--text);font-size:13.5px}
+.chat-list{flex:1;min-height:0;overflow:auto;padding:8px 10px 8px 12px;display:flex;flex-direction:column;gap:1px}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:6px 6px 6px 4px;border-radius:10px;position:relative}
+.msg:hover{background:var(--raised)}
+.msg.host{background:var(--cue-soft)}
+.msg-body{min-width:0;display:flex;flex-direction:column;gap:1px;padding-right:30px}
+.msg-name{font-weight:600;font-size:12.5px;color:var(--text-2);display:inline-flex;align-items:center;gap:6px}
+.msg-name.member{color:var(--member)}.msg-name.mod{color:var(--mod)}.msg-name.host{color:var(--cue)}
+.msg-text{overflow-wrap:anywhere}
+.msg-act{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--text-2);opacity:0;background:var(--panel);border:1px solid var(--line)}
+.msg-act:hover{color:var(--cue);border-color:var(--line-strong)}
+.msg:hover .msg-act,.msg-act:focus-visible{opacity:1}
+@media (hover:none){.msg-act{opacity:.85}}
+.msg.sys{color:var(--member);font-size:12.5px;font-weight:600;gap:8px;align-items:center;padding:6px 8px}
+.composer{display:flex;gap:8px;padding:10px 16px 12px;border-top:1px solid var(--line);flex:none}
+.jump{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--cue);color:var(--cue-ink);font-weight:600;font-size:12.5px;box-shadow:var(--shadow)}
+
+/* games */
+.game{padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.game-status{display:flex;align-items:center;gap:10px}
+.q-card{background:var(--sunken);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.q-text{font-weight:600;font-size:15px}
+.q-timer{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.q-timer i{display:block;height:100%;background:var(--cue);transition:width .9s linear}
+.q-opts{list-style:none;display:flex;flex-direction:column;gap:6px}
+.q-opts li{position:relative;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:var(--raised);overflow:hidden;isolation:isolate}
+.q-opts li i{position:absolute;inset:0 auto 0 0;background:var(--info-soft);z-index:-1;transition:width .5s}
+.q-opts li.right{box-shadow:inset 0 0 0 1px var(--next)}
+.q-opts li.right i{background:var(--next-soft)}
+.q-opts b{font:700 11px/1 var(--f-mono);width:20px;height:20px;border-radius:5px;display:grid;place-items:center;background:var(--line-strong);flex:none}
+.q-a{flex:1;min-width:0}
+.board{list-style:none;display:flex;flex-direction:column;gap:4px}
+.board li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--raised)}
+.board .rank{font:700 12px/1 var(--f-mono);color:var(--cue)}
+.machine-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.machine-row>div{display:flex;flex-direction:column;gap:2px}
+.printing{display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:var(--sunken);border:1px solid var(--line);min-height:118px}
+.printing .fc{font-size:8.5px;flex:none}
+.printing>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.queue{list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.queue li{display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border-radius:999px;background:var(--raised);font-size:12.5px}
+.recent{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;justify-items:center}
+.recent .fc{font-size:6.2px}
+.inline-form{display:flex;gap:8px}
+
+/* fan card (sized in em so it works on stage and in panels) */
+.fc{position:relative;width:11em;height:15.4em;border-radius:.9em;padding:.65em;display:flex;flex-direction:column;align-items:center;gap:.28em;background:linear-gradient(165deg,color-mix(in srgb,var(--rc) 34%,#141824),#0B0E15 72%);border:.2em solid var(--rc);box-shadow:0 0 1.4em color-mix(in srgb,var(--rc) 40%,transparent);color:var(--stage-fg);font-family:var(--f-body);overflow:hidden;text-align:center}
+.fc-top{width:100%;display:flex;justify-content:space-between;font:800 .55em/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;color:var(--rc)}
+.fc-no{color:rgba(255,255,255,.55)}
+.fc-avatar{width:4.3em;height:4.3em;border-radius:50%;margin-top:.35em;display:grid;place-items:center;background:hsl(var(--hue) 45% 32%);color:hsl(var(--hue) 85% 90%);flex:none}
+.fc-avatar span{font:800 1.45em/1 var(--f-display)}
+.fc-avatar[data-role=member]{box-shadow:0 0 0 .2em var(--member)}
+.fc-avatar[data-role=mod]{box-shadow:0 0 0 .2em var(--mod)}
+.fc-avatar[data-role=host]{box-shadow:0 0 0 .2em var(--tally)}
+.fc-role{font:800 .48em/1 var(--f-display);letter-spacing:.08em;padding:.4em .65em;border-radius:.45em;background:var(--member);color:var(--stage-fg)}
+.fc-role.mod{background:var(--mod)}.fc-role.host{background:var(--tally)}
+.fc-name{font:800 1.02em/1.1 var(--f-display);font-stretch:108%;margin-top:.15em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc-title{font-size:.6em;color:rgba(255,255,255,.72)}
+.fc-stats{width:100%;margin-top:auto;display:flex;flex-direction:column;gap:.55em;font:700 .5em/1 var(--f-mono)}
+.fc-stat{display:grid;grid-template-columns:3.6em 1fr 1.8em;align-items:center;gap:.6em}
+.fc-stat i{height:1em;border-radius:.5em;background:rgba(255,255,255,.12);overflow:hidden}
+.fc-stat b{display:block;height:100%;background:var(--rc)}
+.fc.print{animation:print .9s cubic-bezier(.2,.8,.2,1) both}
+
+/* the 9:16 canvas: everything inside is in 1080×1920 stage pixels */
+.canvas{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;font-family:var(--f-display);color:var(--stage-fg)}
+.layer{position:absolute}
+.still .loop{animation:none!important}
+.t{width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:28px;padding:0 34px;line-height:1.05;font-family:var(--f-display);font-stretch:112%;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
+.tk{width:100%;height:100%;display:flex;align-items:center;background:#0E1420;overflow:hidden;font:600 42px/1 var(--f-body);color:var(--stage-fg)}
+.tk-label{flex:none;height:100%;display:flex;align-items:center;padding:0 28px;background:var(--acc,#FF4646);font:800 40px/1 var(--f-display);font-stretch:118%;letter-spacing:.05em}
+.tk-track{flex:1;overflow:hidden;white-space:nowrap;min-width:0}
+.tk-run{display:inline-flex;white-space:nowrap;animation:marquee linear infinite}
+.tk-run span{padding:0 90px 0 28px}
+.ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:repeating-linear-gradient(45deg,#161B26 0 24px,#11151E 24px 48px);color:rgba(255,255,255,.6);font:600 36px/1.25 var(--f-body);text-align:center;padding:40px}
+.ph .spin{width:72px;height:72px;border-width:7px}
+.img-fill{width:100%;height:100%;object-fit:cover;display:block}
+.ft{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,hsl(var(--h) 52% 16%) 0%,hsl(calc(var(--h) + 25) 58% 34%) 55%,hsl(calc(var(--h) + 60) 72% 64%) 100%)}
+.ft-sun{position:absolute;left:62%;top:14%;width:24%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,hsl(48 100% 90%) 0 36%,hsl(40 100% 70% / .35) 38%,transparent 70%)}
+.ft-cloud{position:absolute;left:0;top:18%;width:200%;height:14%;background:radial-gradient(closest-side,rgba(255,255,255,.22),transparent) 0 0/25% 100% repeat-x;animation:pan 60s linear infinite}
+.ft-cloud.c2{top:33%;height:9%;opacity:.6;animation-duration:36s;background-size:12.5% 100%}
+.ft-hill{position:absolute;left:0;bottom:0;width:200%;height:44%;background:hsl(calc(var(--h) - 25) 42% 13%);clip-path:polygon(0 70%,6% 40%,13% 58%,21% 30%,30% 62%,38% 44%,44% 55%,50% 70%,56% 40%,63% 58%,71% 30%,80% 62%,88% 44%,94% 55%,100% 70%,100% 100%,0 100%);animation:pan 50s linear infinite}
+.ft-hill.near{height:30%;background:hsl(calc(var(--h) - 35) 45% 7%);clip-path:polygon(0 60%,8% 30%,17% 52%,25% 25%,33% 48%,41% 35%,50% 60%,58% 30%,67% 52%,75% 25%,83% 48%,91% 35%,100% 60%,100% 100%,0 100%);animation-duration:26s}
+.ft-badge{position:absolute;left:28px;top:28px;display:flex;align-items:center;gap:14px;font:600 32px/1 var(--f-body);background:rgba(0,0,0,.5);padding:12px 18px;border-radius:14px;max-width:calc(100% - 56px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-live{font:800 26px/1 var(--f-display);background:#FF4646;padding:6px 10px;border-radius:8px;letter-spacing:.06em}
+.ft-prog{position:absolute;left:0;right:0;bottom:0;height:8px;background:rgba(255,255,255,.18)}
+.ft-prog i{display:block;height:100%;width:100%;background:#FF4646;transform-origin:left;animation:prog 240s linear infinite}
+.cam{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 35%,#2A3A52,#0A0F18 70%);overflow:hidden}
+.cam-person{position:absolute;left:50%;bottom:0;width:70%;height:62%;transform:translateX(-50%);animation:breathe 5s ease-in-out infinite}
+.cam-head{position:absolute;left:50%;top:0;width:44%;aspect-ratio:1;border-radius:50%;transform:translateX(-50%);background:linear-gradient(#5C6F8C,#3D4C63)}
+.cam-body{position:absolute;left:0;right:0;bottom:0;height:62%;border-radius:48% 48% 0 0;background:linear-gradient(#4A5B76,#2C3749)}
+.cam-label{position:absolute;left:30px;bottom:30px;font:600 30px/1 var(--f-body);background:rgba(0,0,0,.5);padding:10px 16px;border-radius:12px}
+.tv{position:absolute;inset:0;border-radius:44px;background:rgba(10,12,22,.88);border:3px solid rgba(255,255,255,.1);padding:44px;display:flex;flex-direction:column;gap:26px;font-family:var(--f-body);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.tv-head{display:flex;justify-content:space-between;align-items:center;font:700 34px/1 var(--f-mono);color:rgba(255,255,255,.72)}
+.tv-chip{font:800 30px/1 var(--f-display);font-stretch:125%;letter-spacing:.06em;background:#7FA6FF;color:#0A0D16;padding:12px 20px;border-radius:14px}
+.tv-bar{height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden;flex:none}
+.tv-bar i{display:block;height:100%;background:#F5B544;transition:width .9s linear}
+.tv-q{font:800 60px/1.12 var(--f-display);font-stretch:104%}
+.tv-opts{display:flex;flex-direction:column;gap:16px;margin-top:auto}
+.tv-opt{position:relative;display:flex;align-items:center;gap:22px;padding:18px 24px;border-radius:22px;background:rgba(255,255,255,.07);font:600 42px/1.1 var(--f-body);overflow:hidden;isolation:isolate}
+.tv-opt b{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.12);font:800 34px/1 var(--f-display);flex:none}
+.tv-opt em{margin-left:auto;font:700 36px/1 var(--f-mono);font-style:normal}
+.tv-fill{position:absolute;inset:0 auto 0 0;background:rgba(255,255,255,.1);z-index:-1}
+.tv-opt.right{background:rgba(53,212,154,.25);box-shadow:inset 0 0 0 4px #35D49A}
+.tv-opt.right b{background:#35D49A;color:#05140D}
+.tv-opt.wrong{opacity:.5}
+.tv-idle{align-items:center;justify-content:center;text-align:center;gap:30px}
+.tv-big{font:900 90px/1.04 var(--f-display);font-stretch:112%}
+.tv-sub{font:500 42px/1.3 var(--f-body);color:rgba(255,255,255,.75)}
+.tv-board{list-style:none;display:flex;flex-direction:column;gap:16px}
+.tv-board li{display:flex;align-items:center;gap:24px;padding:20px 26px;border-radius:22px;background:rgba(255,255,255,.07);font:600 44px/1 var(--f-body)}
+.tv-rank{font:800 44px/1 var(--f-mono);color:#F5B544;width:50px}
+.tv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-pts{font:700 40px/1 var(--f-mono)}
+.fm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.fm-window{position:relative;flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding-bottom:6px}
+.fm .fc{font-size:27px}
+.fm-idle{margin-bottom:60px;font:600 34px/1.3 var(--f-body);color:rgba(255,255,255,.8);background:rgba(0,0,0,.5);padding:18px 28px;border-radius:24px;text-align:center}
+.fm-slot{position:relative;z-index:2;width:100%;height:110px;flex:none;border-radius:30px;background:linear-gradient(180deg,#232A3D,#0F121B);box-shadow:inset 0 6px 0 rgba(255,255,255,.06),0 20px 40px rgba(0,0,0,.5);display:flex;align-items:center;gap:22px;padding:0 34px;font-family:var(--f-display)}
+.fm-slot::before{content:"";position:absolute;left:8%;right:8%;top:-8px;height:16px;border-radius:8px;background:#05060A}
+.fm-brand{font-weight:900;font-stretch:125%;font-size:38px;letter-spacing:.04em}
+.fm-queue{margin-left:auto;font:600 30px/1 var(--f-body);color:rgba(255,255,255,.72)}
+.fm-led{width:22px;height:22px;border-radius:50%;background:#35D49A;box-shadow:0 0 16px #35D49A}
+.fm.off{opacity:.6}.fm.off .fm-led{background:#555;box-shadow:none}
+.ch{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:12px}
+.ch-msg{max-width:100%;background:rgba(0,0,0,.62);padding:14px 22px;border-radius:24px;font:500 36px/1.25 var(--f-body);animation:chatIn .3s ease both;overflow-wrap:anywhere}
+.ch-name{font-weight:800;margin-right:10px;color:#C7D2E4}
+.ch-name.member{color:#4ADE80}.ch-name.mod{color:#8FA9FF}.ch-name.host{color:#F5B544}
+.ch-empty{opacity:.65}
+.hl{position:absolute;left:70px;right:70px;top:170px;display:flex;gap:26px;align-items:center;padding:30px 36px;border-radius:36px;background:rgba(12,14,22,.93);border:4px solid #F5B544;box-shadow:0 30px 80px rgba(0,0,0,.55);animation:pop .45s cubic-bezier(.2,1.4,.4,1) both;font-family:var(--f-body);z-index:5}
+.hl-av{width:110px;height:110px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 44px/1 var(--f-display);background:hsl(var(--hue) 45% 32%);color:hsl(var(--hue) 85% 90%)}
+.hl-name{font:800 34px/1 var(--f-display);color:#F5B544}
+.hl p{margin-top:10px;font:600 48px/1.2 var(--f-body);overflow-wrap:anywhere}
+
+/* stage overlays (screen pixels) */
+.tr-to,.tr-from{position:absolute;inset:0}
+.tr-fade{animation:fadeIn .45s ease both}
+.tr-slide{animation:slideIn .45s cubic-bezier(.2,.8,.2,1) both}
+.countdown{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(5,7,12,.55);text-align:center}
+.countdown b{font-family:var(--f-display);font-stretch:125%;font-weight:900;line-height:1;color:var(--tally);animation:countPop .8s ease both}
+.countdown.connecting{display:flex;flex-direction:column;justify-content:center;gap:12px;font-weight:600;font-size:13px;color:var(--text);padding:16px}
+.boot{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(9,12,17,.88);text-align:center;padding:16px;font-size:12.5px;color:var(--text-2)}
+.boot strong{color:var(--text);font-size:14px}
+.boot .spin{width:26px;height:26px;border-width:3px;color:var(--cue)}
+.ov{position:absolute;inset:0;z-index:3;touch-action:none}
+.hit{position:absolute;cursor:grab}
+.hit:hover{box-shadow:0 0 0 1px rgba(245,181,68,.6)}
+.hit.sel{box-shadow:0 0 0 1.5px var(--cue)}
+.hit.locked{cursor:default}
+.hit.locked.sel{box-shadow:0 0 0 1.5px var(--text-3)}
+.h{position:absolute;width:12px;height:12px;border-radius:3px;background:var(--cue);border:2px solid var(--bg);touch-action:none}
+.h.nw{left:-6px;top:-6px;cursor:nwse-resize}.h.ne{right:-6px;top:-6px;cursor:nesw-resize}.h.sw{left:-6px;bottom:-6px;cursor:nesw-resize}.h.se{right:-6px;bottom:-6px;cursor:nwse-resize}
+@media (pointer:coarse){.h{width:22px;height:22px}.h.nw{left:-11px;top:-11px}.h.ne{right:-11px;top:-11px}.h.sw{left:-11px;bottom:-11px}.h.se{right:-11px;bottom:-11px}}
+.hit-tag{position:absolute;left:4px;top:4px;font:600 10px/1 var(--f-mono);background:var(--cue);color:var(--cue-ink);padding:4px 6px;border-radius:5px;white-space:nowrap;pointer-events:none;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis}
+.guide{position:absolute;pointer-events:none;background:var(--info);z-index:4}
+.guide.v{top:0;bottom:0;width:1px}.guide.hz{left:0;right:0;height:1px}
+.safe{position:absolute;pointer-events:none;z-index:2;background:repeating-linear-gradient(135deg,rgba(127,166,255,.14) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 1px rgba(127,166,255,.45)}
+.safe span{position:absolute;left:5px;top:5px;font:600 9px/1.2 var(--f-mono);color:var(--info);background:rgba(9,12,17,.78);padding:2px 4px;border-radius:4px;max-width:calc(100% - 10px)}
+.empty-scene{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;pointer-events:none}
+.empty-scene>*{pointer-events:auto}
+.empty-scene h3{font-family:var(--f-display);font-stretch:112%;font-size:16px}
+.empty-scene p{font-size:12.5px;color:var(--text-2);max-width:26ch}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(230px,92%)}
+.quick button{height:34px;border-radius:9px;background:var(--raised);border:1px solid var(--line);display:flex;align-items:center;gap:6px;justify-content:center;font-size:12.5px;font-weight:600}
+.quick button:hover{border-color:var(--cue)}
+
+/* menus, sheets, toasts */
+.menu{position:absolute;z-index:40;min-width:250px;background:var(--raised);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;animation:rise .15s ease both}
+.menu-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;text-align:left}
+.menu-item:hover,.menu-item:focus-visible{background:var(--hover)}
+.menu-item:disabled{opacity:.45}
+.menu-item strong{display:block;font-size:13.5px;font-weight:600}
+.menu-item small{display:block;color:var(--text-3);font-size:12px;margin-top:1px;line-height:1.35}
+.menu-ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--sunken);color:var(--text-2);flex:none}
+.add-menu{right:0;top:38px;width:310px}
+.acct-menu{right:0;top:42px}
+.menu-head{padding:10px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;flex-direction:column;gap:2px}
+.scrim{position:fixed;inset:0;z-index:60;background:var(--scrim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .15s ease both}
+.sheet{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line-strong);border-radius:18px;box-shadow:var(--shadow);animation:rise .22s cubic-bezier(.2,.8,.2,1) both}
+.sheet.wide{width:min(700px,100%)}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 10px}
+.sheet-head h2{font-family:var(--f-display);font-stretch:115%;font-size:20px;font-weight:800}
+.sheet-head p{margin-top:4px;font-size:13px}
+.sheet-body{padding:6px 20px 18px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.sheet-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.sheet-foot .hint{margin-right:auto;font-size:12.5px;color:var(--text-3);max-width:34ch}
+.checks{list-style:none;display:flex;flex-direction:column;gap:1px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line)}
+.checks li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:var(--sunken)}
+.checks li>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.checks li strong{font-size:13px}
+.checks li span.muted{font-size:12px}
+.ck{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--raised);color:var(--text-3)}
+.ck.ok{background:var(--next-soft);color:var(--next)}.ck.bad{background:var(--tally-soft);color:var(--tally)}.ck.warn{background:var(--warn-soft);color:var(--warn)}
+.checks .meter{width:70px}
+.set-sec{display:flex;flex-direction:column;gap:10px}
+.set-sec+.set-sec{padding-top:16px;border-top:1px solid var(--line)}
+.set-sec h3{font-size:14px}
+.radio-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rcard{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--sunken);text-align:left;color:var(--text-2);font-size:12.5px;line-height:1.45}
+.rcard strong{color:var(--text);font-size:14px}
+.rcard svg{color:var(--text-2)}
+.rcard:hover:not(:disabled){border-color:var(--line-strong)}
+.rcard.on{border-color:var(--cue);box-shadow:inset 0 0 0 1px var(--cue);background:var(--cue-soft)}
+.rcard.on svg{color:var(--cue)}
+.rcard .chip{position:absolute;right:12px;top:12px}
+.acct{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.acct>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.confirm{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);flex-wrap:wrap}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plan{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--sunken)}
+.plan.pick{border-color:var(--cue);box-shadow:inset 0 0 0 1px var(--cue)}
+.plan h3{font-family:var(--f-display);font-stretch:115%;font-size:16px}
+.plan .price{font:600 26px/1 var(--f-mono)}
+.plan .price small{font:500 12px var(--f-body);color:var(--text-3)}
+.plan ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--text-2);flex:1}
+.plan li{display:flex;gap:6px;align-items:flex-start}
+.plan li svg{color:var(--next);flex:none;margin-top:2px}
+.keys{list-style:none;display:flex;flex-direction:column}
+.keys li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.keys kbd{opacity:1;color:var(--text-2);margin-left:4px}
+.toasts{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:70;pointer-events:none;width:max-content;max-width:calc(100% - 32px)}
+.toast{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);font-weight:600;font-size:13px;animation:rise .25s ease both}
+.toast.live{color:var(--tally)}.toast.ok svg{color:var(--next)}
+
+/* charts and pages */
+.chart{position:relative;width:100%}
+.chart svg{display:block;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-dasharray:2 4}
+.chart .axis{fill:var(--text-3);font:11px var(--f-mono)}
+.chart .axis.v{fill:var(--text-2)}
+.chart .cursor{stroke:var(--line-strong)}
+.tip{position:absolute;top:-6px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line-strong);padding:5px 9px;border-radius:8px;font-size:12px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
+.screen{height:100%;overflow:auto}
+.page{max-width:1080px;margin:0 auto;padding-block:26px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.page-head h1{font-family:var(--f-display);font-stretch:118%;font-weight:800;font-size:clamp(24px,3vw,34px);margin-top:4px;line-height:1.05}
+.kpis{display:grid;gap:10px}
+.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.sheet .kpi{background:var(--sunken)}
+.kpi strong{font:600 24px/1.1 var(--f-mono);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi .sub{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.card h2{font-family:var(--f-display);font-stretch:112%;font-size:16px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.table-wrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
+table.streams{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+.streams th{font:700 10.5px/1 var(--f-display);font-stretch:118%;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.streams td{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.streams .r{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.streams tbody tr{cursor:pointer}
+.streams tbody tr:hover{background:var(--raised)}
+.streams .ttl{max-width:240px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.moments,.top-list{list-style:none;display:flex;flex-direction:column}
+.moments li,.top-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.moments li:last-child,.top-list li:last-child{border-bottom:0}
+.moments .mono{color:var(--cue)}
+.who{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.recap-head{display:flex;flex-direction:column;gap:10px}
+.recap-head h1{font-family:var(--f-display);font-stretch:120%;font-weight:900;font-size:clamp(30px,4.6vw,54px);line-height:.98}
+.recap-dur{font-size:16px;color:var(--text-2);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.recap-dur .mono{color:var(--text);font-size:24px}
+.recap-actions{display:flex;gap:10px;flex-wrap:wrap}
+a.btn{color:inherit;text-decoration:none}
+
+/* welcome + onboarding */
+.welcome{background:radial-gradient(900px 600px at 78% 22%,rgba(245,181,68,.07),transparent 62%),var(--bg)}
+.wel-grid{min-height:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:40px;max-width:1180px;margin:0 auto;padding-block:36px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+.wel-copy{display:flex;flex-direction:column;gap:22px;max-width:540px}
+.wel-copy h1{font-family:var(--f-display);font-stretch:125%;font-weight:900;font-size:clamp(46px,6.6vw,88px);line-height:.94;letter-spacing:-.025em}
+.wel-copy h1 .ratio{font-family:var(--f-mono);font-weight:600;color:var(--cue);letter-spacing:-.05em}
+.lede{font-size:16px;color:var(--text-2);max-width:48ch;line-height:1.55}
+.auth{display:flex;flex-direction:column;gap:10px;max-width:360px}
+.btn.light{background:var(--text);color:var(--bg);border-color:transparent}
+.btn.light:hover:not(:disabled){background:var(--text);filter:brightness(.92)}
+.g-mark{width:20px;height:20px;border-radius:50%;background:var(--bg);color:var(--text);display:grid;place-items:center;font:800 11px/1 var(--f-display)}
+.fine{font-size:12.5px;color:var(--text-3);line-height:1.5}
+.fine .link{color:var(--text-2)}
+.wel-hero{position:relative;height:min(80vh,780px);min-height:420px;display:flex}
+.wel-hero .fit{z-index:1}
+.float{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow);font-size:13px;animation:bob 6s ease-in-out infinite;max-width:230px}
+.float b{font-weight:600}
+.float .role{margin-left:2px}
+.f1{left:2%;top:18%}.f2{right:0;top:44%;animation-delay:-2s}.f3{left:6%;bottom:14%;animation-delay:-4s}
+.hero-meta{position:absolute;z-index:2;left:50%;bottom:-6px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.onb{display:flex;flex-direction:column;min-height:100%}
+.onb-top{display:flex;align-items:center;gap:20px;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+.steps{list-style:none;margin:0 auto;display:flex;gap:6px}
+.steps li{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-3);padding:5px 12px 5px 5px;border-radius:999px;white-space:nowrap}
+.steps li.cur{color:var(--text);background:var(--raised)}
+.steps li.done{color:var(--text-2)}
+.step-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 var(--f-mono);border:1px solid var(--line-strong)}
+.steps li.cur .step-n{background:var(--cue);color:var(--cue-ink);border-color:transparent}
+.steps li.done .step-n{background:var(--next-soft);color:var(--next);border-color:transparent}
+.onb-body{flex:1;display:flex;justify-content:center;padding-block:40px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.onb-step{width:min(620px,100%);display:flex;flex-direction:column;gap:18px}
+.onb-step.wide{width:min(1000px,100%)}
+.onb-step h1{font-family:var(--f-display);font-stretch:118%;font-weight:800;font-size:clamp(28px,3.6vw,42px);line-height:1.04}
+.perm{list-style:none;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.perm li{display:flex;gap:12px;align-items:center;font-size:14px}
+.perm svg{color:var(--cue);flex:none}
+.btn.yt{background:var(--tally);color:var(--on-tally);border-color:transparent;align-self:flex-start}
+.btn.yt:hover:not(:disabled){background:var(--tally);filter:brightness(1.08)}
+.connected{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);flex-wrap:wrap}
+.connected>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.tpl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.tpl{position:relative;display:flex;flex-direction:column;gap:14px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);text-align:left;transition:border-color .15s}
+.tpl:hover{border-color:var(--line-strong)}
+.tpl.on{border-color:var(--cue);box-shadow:inset 0 0 0 1px var(--cue)}
+.tpl-stage{display:flex;justify-content:center;padding:16px;border-radius:12px;background:var(--sunken)}
+.tpl-text{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--text-2);line-height:1.45}
+.tpl-text strong{font-size:15px;color:var(--text)}
+.tpl-scenes{font:600 11px/1.4 var(--f-mono);color:var(--text-3)}
+.tpl-check{position:absolute;right:12px;top:12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--cue);color:var(--cue-ink);opacity:0;transform:scale(.6);transition:all .2s}
+.tpl.on .tpl-check{opacity:1;transform:none}
+.onb-foot{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-top:1px solid var(--line);background:var(--panel)}
+
+/* phone layout */
+.m-app{height:100%;display:flex;flex-direction:column}
+.m-top{flex:none;display:flex;align-items:center;gap:8px;height:54px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.m-top .livechip{padding:0 10px;font-size:12px}
+.m-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.m-stage{flex:none;height:42svh;min-height:230px;display:flex;padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.m-panel{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.m-panel>*{flex-shrink:0}
+.m-panel .sec.props{overflow:visible}
+.m-panel>.chat{flex:1 0 auto}
+.m-panel .sec{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.m-panel .sec.layers{max-height:none}
+.m-sec{padding-block:14px 20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+.m-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.m-scene{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:600;text-align:center}
+.m-scene.onair{border-color:var(--tally)}.m-scene.isnext{border-color:var(--next)}
+.m-take{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0 0;background:var(--bg);flex-wrap:wrap}
+.m-take .btn.take{flex:1}
+.mini-air{display:flex;align-items:center;gap:12px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel);text-align:left;flex:none}
+.mini-air>span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.m-nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.m-nav button{height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600;color:var(--text-3);position:relative}
+.m-nav button[aria-current=page]{color:var(--cue)}
+.m-nav .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tally);color:var(--on-tally);font:700 9.5px/16px var(--f-mono)}
+.m-games-seg{padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.m-panel .chat{min-height:100%}
+.m-panel .layer-list{overflow:visible}
+.m-panel .insights-page{padding-top:16px}
+.m-panel .mixer{border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px))}
+
+/* mid-width desktop */
+@media (max-width:1180px){
+  .studio{grid-template-columns:96px minmax(0,1fr) 332px}
+  .rail{padding-right:8px;padding-left:max(10px,env(safe-area-inset-left,0px))}
+  .scene-meta,.scene-key,.rail .sec-head .label,.rail-foot,.scene-more{display:none}
+  .scene-hit{justify-content:center}
+  .rail .sec-head{justify-content:center}
+  .top-ch{display:none}
+  .monitors{gap:14px}
+}
+@media (max-width:980px){.engine .mono{display:none}.modes button{padding:0 10px}}
+@media (max-width:819px){
+  .scrim{align-items:flex-end;padding:0}
+  .sheet,.sheet.wide{width:100%;border-radius:18px 18px 0 0;max-height:92%;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .radio-cards,.plans{grid-template-columns:1fr}
+  .k4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .two{grid-template-columns:1fr}
+  .toasts{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  .wel-grid{grid-template-columns:1fr;gap:28px;padding-block:28px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .wel-hero{height:62svh;min-height:380px}
+  .float{display:none}
+  .steps li:not(.cur) .t{display:none}
+  .tpl-grid{grid-template-columns:1fr}
+  .tpl{flex-direction:row;align-items:center}
+  .tpl-stage{padding:10px}
+  .onb-top .brand span:last-child{display:none}
+}
+@media (max-width:420px){.k3{grid-template-columns:1fr 1fr}.grid4{grid-template-columns:1fr 1fr}}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes pan{to{transform:translateX(-50%)}}
+@keyframes prog{from{transform:scaleX(.18)}to{transform:scaleX(.98)}}
+@keyframes breathe{50%{transform:translateX(-50%) translateY(1.2%) scale(1.01)}}
+@keyframes print{from{transform:translateY(75%) rotate(-3deg);opacity:.25}62%{transform:translateY(-4%) rotate(1deg);opacity:1}to{transform:none}}
+@keyframes chatIn{from{transform:translateY(14px);opacity:0}}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes slideIn{from{transform:translateX(100%)}}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+@keyframes countPop{from{transform:scale(1.6);opacity:0}30%{transform:scale(1);opacity:1}to{transform:scale(.92);opacity:.85}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+</style>
+
+<div id="root"><div class="boot" style="position:fixed"><span class="spin"></span><strong>Loading vStream</strong></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+const { useState, useEffect, useRef, useMemo, useContext, createContext } = React;
+const html = htm.bind(React.createElement);
+
+/* ---------- helpers ---------- */
+const W = 1080, H = 1920;
+const KEY = 'vstream-prototype-v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const hash = (str) => { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return Math.abs(h); };
+const fmtNum = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + 'K' : Math.round(n).toLocaleString('en-US'));
+const pad2 = (v) => String(v).padStart(2, '0');
+const timecode = (s) => `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(Math.floor(s) % 60)}`;
+const human = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s) % 60}s` : `${Math.floor(s)}s`);
+const fmtDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const fmtShort = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const initials = (name) => (name.replace(/[^A-Za-z ]/g, ' ').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2) || name.slice(0, 1)).toUpperCase();
+const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+const niceMax = (v) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+const poisson = (l) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the prototype still works */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+
+/* ---------- icons ---------- */
+const ICONS = {
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff: 'M3 3l18 18 M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2 M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6 M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4', unlock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 7.5-2',
+  plus: 'M12 5v14 M5 12h14', trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13', up: 'M12 19V5 M6 11l6-6 6 6', down: 'M12 5v14 M6 13l6 6 6-6',
+  text: 'M5 7V5h14v2 M12 5v14 M9 19h6', ticker: 'M3 9h18v6H3z M7 12h.01 M11 12h6', video: 'M3 6h13v12H3z M16 10l5-3v10l-5-3',
+  image: 'M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15.5 9.5h.01', camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  trivia: 'M9.2 9a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.8V15 M12 18h.01 M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z',
+  cards: 'M8 3h11v15H8z M5 7v14h11', chat: 'M4 5h16v11H9l-5 4z',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3',
+  micOff: 'M3 3l18 18 M9 9v3a3 3 0 0 0 5.1 2.1 M15 9.3V6a3 3 0 0 0-5.9-.6 M17 16.9A7 7 0 0 1 5 11 M19 11a7 7 0 0 1-.1 1.2 M12 18v3',
+  vol: 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11', volOff: 'M4 9h4l5-4v14l-5-4H4z M17 9l5 6 M22 9l-5 6',
+  check: 'M5 12l5 5 9-10', x: 'M6 6l12 12 M18 6L6 18', chevron: 'M9 6l6 6-6 6', back: 'M15 6l-6 6 6 6',
+  heart: 'M12 20s-7-4.4-9.2-8.6A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 9.2 5.2C19 15.6 12 20 12 20z',
+  cloud: 'M7 18a4.5 4.5 0 1 1 .8-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 18 18z',
+  deck: 'M2.5 8.5h19v7h-19z M6 12h3 M7.5 10.5v3 M15.5 11.5h.01 M17.5 13h.01',
+  safe: 'M7 2.5h10v19H7z M7 16.5h10 M14 2.5v14', play: 'M7 4l13 8-13 8z', bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  pin: 'M12 16v6 M8 3h8l-1 6 3 4H6l3-4z', kbd: 'M3 6h18v12H3z M7 10h.01 M11 10h.01 M15 10h.01 M7 14h10',
+  scenes: 'M8 3h8v18H8z M4 6v12 M20 6v12', layers: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5', stats: 'M4 20V11 M10 20V5 M16 20v-7 M22 20H2',
+  edit: 'M4 20h4L19 9l-4-4L4 16z', dots: 'M5 12h.01 M12 12h.01 M19 12h.01', games: 'M6 9h12a4 4 0 0 1 0 8c-1.5 0-2.3-1-3-2H9c-.7 1-1.5 2-3 2a4 4 0 0 1 0-8z M8 11v3 M6.5 12.5h3 M15.5 12h.01 M17.5 13.5h.01',
+  youtube: 'M3 7.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M10 9l5 3-5 3z',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3a14 14 0 0 1 0 18 M12 3a14 14 0 0 0 0 18', rec: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  users: 'M9 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1 M16 4.3a3.5 3.5 0 0 1 0 6.4 M22 20v-1a5 5 0 0 0-3.5-4.8',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', warn: 'M12 3l10 18H2z M12 10v4 M12 17.5h.01',
+};
+function Icon({ n, s = 18 }) {
+  return html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d=${ICONS[n] || ''}/></svg>`;
+}
+
+/* ---------- sample content ---------- */
+const NAMES = ['Sora', 'Yuki', 'Nova', 'Pixel', 'Mango', 'Luna', 'Kiwi', 'Echo', 'Juno', 'Rook', 'Momo', 'Rei', 'Kai', 'Aki', 'Miso', 'Nori', 'Tofu', 'Ren', 'Hana', 'Shiro', 'Zed', 'Blaze', 'Taco', 'Vex', 'Orbit', 'Fable', 'Goose', 'Hex', 'Ivy', 'Quill'];
+const CHATTERS = [...NAMES, ...NAMES.slice(0, 18).map((n, i) => n + [7, 22, 99, 3, 41, 88, 12, 5, 64, 30, 18, 77, 2, 56, 9, 71, 33, 45][i])];
+const MODS = ['Rook', 'Hana'];
+const MEMBERS = ['Sora', 'Luna', 'Kai', 'Momo', 'Nori', 'Ivy', 'Yuki22'];
+const roleOf = (n) => (MODS.includes(n) ? 'mod' : MEMBERS.includes(n) ? 'member' : '');
+const chatter = () => (Math.random() < 0.55 ? CHATTERS[Math.floor(Math.random() * 14)] : pick(CHATTERS));
+const LINES = ['first time here!', 'this episode goes hard', 'W stream', 'hi from Brazil', 'the soundtrack in this scene', 'who else is up at 3am', 'card', 'card please', 'lets gooo', 'that plot twist though', 'trivia when?', 'hello chat', 'gm everyone', 'this layout is clean', 'just subscribed', 'lol', 'best arc so far', 'the animation in this fight', 'can we rewatch that part', 'love the fan cards', 'my card is legendary!!', 'chat is so fast today', 'greetings from Morocco', 'hi mods', 'is this the new season?'];
+const TITLES = ['Professional Lurker', 'Chat Goblin', 'Main Character', 'Side Quest Enjoyer', 'Final Boss', 'Certified Weeb', 'Plot Armor Holder', 'Night Owl', 'Hype Merchant', 'Filler Episode Survivor', 'Isekai Candidate', 'Vibe Curator', 'Ramen Connoisseur', 'Lag Survivor', 'Hidden Boss', 'Lucky Charm', 'Galaxy Brain', 'Training Arc Veteran', 'Rival Energy', 'Opening Song Skipper'];
+const RARITIES = [
+  { id: 'common', label: 'COMMON', w: 52, c: '#9AA4B2', min: 10 }, { id: 'uncommon', label: 'UNCOMMON', w: 26, c: '#4ADE80', min: 25 },
+  { id: 'rare', label: 'RARE', w: 13, c: '#38BDF8', min: 40 }, { id: 'epic', label: 'EPIC', w: 6.5, c: '#C084FC', min: 55 },
+  { id: 'legendary', label: 'LEGENDARY', w: 2.2, c: '#FBBF24', min: 70 }, { id: 'mythic', label: 'MYTHIC', w: 0.3, c: '#FF4D6D', min: 99 },
+];
+function makeCard({ name, role }, no) {
+  let x = Math.random() * RARITIES.reduce((a, r) => a + r.w, 0);
+  let r = RARITIES[0];
+  for (const it of RARITIES) { if ((x -= it.w) < 0) { r = it; break; } }
+  const stat = () => (r.id === 'mythic' ? 99 : Math.min(99, r.min + Math.floor(Math.random() * (100 - r.min))));
+  return { no, name, role: role || '', rarity: r.id, rc: r.c, label: r.label, title: pick(TITLES), stats: { AURA: stat(), LUCK: stat(), HYPE: stat() }, hue: hash(name) % 360 };
+}
+const QUESTIONS = [
+  { q: 'Which studio made Spirited Away?', a: ['Studio Ghibli', 'Madhouse', 'Toei Animation', 'Bones'], c: 0 },
+  { q: 'How many Dragon Balls summon the dragon?', a: ['Five', 'Seven', 'Nine', 'Twelve'], c: 1 },
+  { q: 'Who painted the Mona Lisa?', a: ['Michelangelo', 'Raphael', 'Leonardo da Vinci', 'Van Gogh'], c: 2 },
+  { q: 'What is the capital of Japan?', a: ['Kyoto', 'Osaka', 'Sapporo', 'Tokyo'], c: 3 },
+  { q: 'Which planet is called the Red Planet?', a: ['Mars', 'Venus', 'Jupiter', 'Mercury'], c: 0 },
+  { q: 'In chess, which piece only moves diagonally?', a: ['Rook', 'Bishop', 'Knight', 'King'], c: 1 },
+  { q: 'How many seconds are in an hour?', a: ['360', '3,600', '6,000', '36,000'], c: 1 },
+];
+const SAMPLE_CHANNEL = { name: 'Midnight Watch Party', handle: '@midnightwatch', subs: '12.4K' };
+const ENGINES = {
+  cloud: { short: 'Cloud', name: 'vStream Cloud', where: 'Frankfurt', icon: 'cloud', desc: 'Runs in our data center. Nothing to install, and your computer only shows the controls.' },
+  deck: { short: 'Steam Deck', name: 'Your Steam Deck or PC', where: 'at home', icon: 'deck', desc: 'Runs on a device at home over Tailscale. Unlimited hours; uses your home upload.' },
+};
+
+const BG = { night: 'linear-gradient(180deg,#0C1222 0%,#05070D 100%)', dusk: 'linear-gradient(180deg,#2B1840 0%,#0B0812 100%)', ember: 'linear-gradient(180deg,#3B140F 0%,#0D0505 100%)', ocean: 'linear-gradient(180deg,#062A40 0%,#02090F 100%)', slate: '#141821', chroma: '#00B140' };
+const BG_NAMES = { night: 'Night', dusk: 'Dusk', ember: 'Ember', ocean: 'Ocean', slate: 'Slate', chroma: 'Green screen' };
+const SWATCHES = ['#FFFFFF', '#0B0D12', '#FF4646', '#F5B544', '#35D49A', '#2F7BFF', '#C084FC', '#FFE9A8'];
+const LAYER_DEFAULTS = {
+  text: { name: 'Text', x: 140, y: 820, w: 800, h: 160, text: 'Your words here', size: 84, color: '#FFFFFF', bg: '#0B0D12', bgOn: true, weight: 800, align: 'center' },
+  ticker: { name: 'Ticker', x: 0, y: 1500, w: 1080, h: 96, text: 'Answer with A, B, C or D in chat', label: 'LIVE', speed: 140, accent: '#FF4646' },
+  video: { name: 'Video link', x: 0, y: 560, w: 1080, h: 608, url: '', title: '', status: 'empty', kind: 'Video', volume: 0.8, hue: 220 },
+  image: { name: 'Image', x: 290, y: 760, w: 500, h: 500, src: '' },
+  camera: { name: 'Camera', x: 0, y: 0, w: 1080, h: 1920, device: 'Front camera', mirror: true, volume: 1 },
+  trivia: { name: 'Trivia', x: 60, y: 600, w: 960, h: 820 },
+  cards: { name: 'Fan Cards', x: 140, y: 1240, w: 800, h: 560 },
+  chat: { name: 'Chat on screen', x: 60, y: 1100, w: 700, h: 460, lines: 6 },
+};
+const TYPE_ICON = { text: 'text', ticker: 'ticker', video: 'video', image: 'image', camera: 'camera', trivia: 'trivia', cards: 'cards', chat: 'chat' };
+const TYPE_LABEL = { text: 'Text', ticker: 'Ticker', video: 'Video link', image: 'Image', camera: 'Camera', trivia: 'Trivia', cards: 'Fan Cards', chat: 'Chat on screen' };
+const SOURCES = [
+  ['video', 'YouTube, Twitch or Kick link, played by the engine'], ['text', 'Titles, calls to action, labels'], ['ticker', 'A scrolling message bar'],
+  ['trivia', 'Chat answers A–D and climbs a leaderboard'], ['cards', 'Prints a trading card for each chatter'], ['chat', 'The latest messages, with badges'],
+  ['camera', 'From this device to the engine'], ['image', 'PNG, JPG, GIF or WebP'],
+];
+const L = (type, patch = {}) => ({ id: uid(), type, visible: true, locked: false, opacity: 1, ...LAYER_DEFAULTS[type], ...patch });
+const EPISODE = { url: 'https://youtu.be/watch-party-ep12', title: 'Episode 12 · Watch party', kind: 'Video', status: 'playing', hue: 222 };
+function sceneWatch() {
+  return { id: uid(), name: 'Watch party', bg: BG.night, layers: [
+    L('video', { name: 'Episode', x: 0, y: 500, w: 1080, h: 608, ...EPISODE }),
+    L('text', { name: 'Headline', x: 150, y: 178, w: 780, h: 150, text: 'LIVE NOW', size: 116, color: '#FFFFFF', bg: '#FF4646' }),
+    L('text', { name: 'Call to action', x: 210, y: 346, w: 660, h: 100, text: 'Like & subscribe :)', size: 56, color: '#14161B', bg: '#FFE9A8', weight: 700 }),
+    L('ticker', { x: 0, y: 1132, w: 1080, h: 96, text: 'Trivia starts soon  •  Answer with A, B, C or D in chat  •  Type "card" to print your fan card' }),
+    L('cards', { x: 140, y: 1262, w: 800, h: 560 }),
+  ] };
+}
+function sceneTrivia() {
+  return { id: uid(), name: 'Trivia', bg: BG.dusk, layers: [
+    L('video', { name: 'Episode (small)', x: 0, y: 0, w: 1080, h: 608, ...EPISODE }),
+    L('trivia', { x: 60, y: 660, w: 960, h: 820 }),
+    L('text', { name: 'How to play', x: 120, y: 1520, w: 840, h: 96, text: 'Type A, B, C or D in chat', size: 52, color: '#FFFFFF', bg: '#2E1F48', weight: 700 }),
+  ] };
+}
+function sceneChatting() {
+  return { id: uid(), name: 'Just chatting', bg: BG.ocean, layers: [
+    L('camera', {}),
+    L('text', { name: 'Topic', x: 120, y: 210, w: 840, h: 130, text: 'Ask me anything', size: 92, color: '#FFFFFF', bg: '#0B0D12' }),
+    L('chat', { x: 60, y: 1080, w: 700, h: 470 }),
+    L('ticker', { x: 0, y: 1620, w: 1080, h: 96, text: 'New here? Say hi and get your fan card  •  Members get a green frame', label: 'CHAT', accent: '#2F7BFF' }),
+  ] };
+}
+function sceneBRB() {
+  return { id: uid(), name: 'Be right back', bg: BG.ember, layers: [
+    L('text', { name: 'Title', x: 40, y: 770, w: 1000, h: 160, text: 'Be right back', size: 100, bgOn: false }),
+    L('text', { name: 'Details', x: 140, y: 940, w: 800, h: 150, text: 'Grab a snack. Trivia resumes in a few minutes.', size: 46, color: '#F2C9BE', bgOn: false, weight: 500 }),
+    L('ticker', { x: 0, y: 1620, w: 1080, h: 96, text: 'Back soon  •  Type "card" if you missed your fan card', label: 'BRB', accent: '#FF7A3D' }),
+  ] };
+}
+const TEMPLATES = {
+  watch: { name: 'Watch party', desc: 'A video link with a ticker and the Fan Cards machine, plus a trivia scene to switch to.', make: () => [sceneWatch(), sceneTrivia(), sceneBRB()] },
+  trivia: { name: 'Trivia night', desc: 'Chat answers A–D on screen, with a live leaderboard and a break scene.', make: () => [sceneTrivia(), sceneWatch(), sceneBRB()] },
+  chatting: { name: 'Just chatting', desc: 'Your camera with chat on screen. Cards print as people say hi.', make: () => [sceneChatting(), sceneTrivia(), sceneBRB()] },
+};
+const SAFE = [
+  { x: 0, y: 0, w: 1080, h: 150, label: 'Live badge & viewers' },
+  { x: 900, y: 820, w: 180, h: 740, label: 'Buttons' },
+  { x: 0, y: 1580, w: 1080, h: 340, label: 'Title, chat & subscribe' },
+];
+function seeded(seed) { let x = seed; return () => (x = (x * 9301 + 49297) % 233280) / 233280; }
+function sampleCurve(seed, n, peak) {
+  const r = seeded(seed); const out = []; let v = peak * 0.15;
+  for (let i = 0; i < n; i++) { const target = peak * (0.45 + 0.5 * Math.sin((i / (n - 1)) * Math.PI * 0.9 + 0.2)); v += (target - v) * 0.18 + (r() - 0.5) * peak * 0.1; out.push(Math.max(1, Math.round(Math.min(v, peak)))); }
+  out[Math.floor(n * 0.62)] = peak; return out;
+}
+const SAMPLE_HISTORY = [
+  ['Watch party + trivia', '2026-11-22', 35100, 212, 131, 4820, 1904, 6, 388, 41, 'Sora'],
+  ['Late night rewatch', '2026-11-21', 18420, 164, 102, 2710, 1102, 3, 214, 18, 'Luna'],
+  ['Trivia night', '2026-11-19', 7260, 141, 96, 3150, 870, 4, 160, 33, 'Kai'],
+  ['Season finale watch party', '2026-11-17', 26880, 248, 154, 6020, 2433, 9, 451, 37, 'Sora'],
+  ['Just chatting + cards', '2026-11-15', 5400, 88, 61, 1290, 402, 1, 97, 0, null],
+  ['Watch party + trivia', '2026-11-13', 21300, 133, 84, 2240, 905, 2, 190, 22, 'Momo'],
+].map(([title, date, seconds, peak, avg, messages, likes, members, cards, rounds, champion], i) => ({
+  id: 'sample-' + i, sample: true, dest: 'youtube', title, date, seconds, peak, avg, messages, likes, members, cards, rounds, champion,
+  chatters: Math.round(messages / 14), curve: sampleCurve(i + 3, 72, peak), top: CHATTERS.slice(i, i + 5).map((n, j) => [n, Math.round(messages / (12 + j * 5))]),
+}));
+
+/* ---------- simulation (one tick = one second of stream time) ---------- */
+const freshStats = () => ({ viewers: 0, peak: 0, likes: 0, messages: 0, members: 0, chatters: {}, samples: [], viewerSum: 0 });
+function startQuestion(t) { const qi = (t.qi + 1) % QUESTIONS.length; return { ...t, state: 'question', round: t.round + 1, qi, left: t.seconds, total: t.seconds, counts: [0, 0, 0, 0], answers: {} }; }
+function makeMsg(trivia) {
+  const author = chatter();
+  let text;
+  if (trivia.state === 'question' && Math.random() < 0.6) { const q = QUESTIONS[trivia.qi]; text = 'ABCD'[Math.random() < 0.55 ? q.c : Math.floor(Math.random() * 4)]; }
+  else text = pick(LINES);
+  return { id: uid(), author, role: roleOf(author), text, hue: hash(author) % 360 };
+}
+function ingest(st, msgs) {
+  let { chat, trivia, cards, stats } = st;
+  chat = [...chat, ...msgs].slice(-200);
+  for (const m of msgs) {
+    if (m.system) continue;
+    if (st.live) stats = { ...stats, messages: stats.messages + 1, chatters: { ...stats.chatters, [m.author]: (stats.chatters[m.author] || 0) + 1 } };
+    const letter = /^\s*([abcd])\s*[!.]*\s*$/i.exec(m.text);
+    if (letter && trivia.state === 'question' && !(m.author in trivia.answers)) {
+      const idx = 'abcd'.indexOf(letter[1].toLowerCase());
+      const counts = trivia.counts.slice(); counts[idx]++;
+      trivia = { ...trivia, counts, answers: { ...trivia.answers, [m.author]: idx } };
+    }
+    if (cards.on && m.role !== 'host') {
+      const last = cards.seen[m.author];
+      const asked = /^\s*!?(card|cards|my card)\b/i.test(m.text);
+      const waiting = cards.queue.some((q) => q.name === m.author) || (cards.current && cards.current.card.name === m.author);
+      if (!waiting && (last === undefined || (asked && st.clock - last >= cards.cooldown * 60))) {
+        cards = { ...cards, queue: [...cards.queue, { name: m.author, role: m.role }].slice(-60), seen: { ...cards.seen, [m.author]: st.clock } };
+      }
+    }
+  }
+  return { chat, trivia, cards, stats };
+}
+function advanceTrivia(t) {
+  if (t.state === 'idle') return t;
+  const left = t.left - 1;
+  if (left > 0) return { ...t, left };
+  if (t.state === 'question') {
+    const q = QUESTIONS[t.qi]; const scores = { ...t.scores };
+    for (const [name, idx] of Object.entries(t.answers)) if (idx === q.c) scores[name] = (scores[name] || 0) + 10;
+    return { ...t, state: 'reveal', left: 6, scores };
+  }
+  if (t.state === 'reveal') return { ...t, state: 'board', left: 5 };
+  if (t.state === 'board') return t.auto ? startQuestion(t) : { ...t, state: 'idle', left: 0 };
+  return t;
+}
+function advanceCards(c) {
+  if (c.current) {
+    const left = c.current.left - 1;
+    if (left > 0) return { ...c, current: { ...c.current, left } };
+    c = { ...c, recent: [c.current.card, ...c.recent].slice(0, 12), current: null };
+  }
+  if (c.on && c.queue.length) {
+    const [q, ...rest] = c.queue;
+    return { ...c, queue: rest, current: { card: makeCard(q, c.printed + 1), left: rest.length >= 5 ? 3 : 5 }, printed: c.printed + 1 };
+  }
+  return c;
+}
+function tick(p) {
+  const clock = p.clock + 1;
+  const live = p.live.state === 'live';
+  let stats = p.stats, liveState = p.live;
+  if (live) {
+    const t = p.live.t + 1;
+    liveState = { ...p.live, t };
+    const base = p.live.dest === 'test' ? 0 : 1;
+    const target = base * (35 + 160 * (1 - Math.exp(-t / 700)) + 22 * Math.sin(t / 300));
+    const viewers = Math.max(0, Math.round(stats.viewers + (target - stats.viewers) * 0.05 + (Math.random() - 0.48) * 3 * base));
+    stats = { ...stats, viewers, peak: Math.max(stats.peak, viewers), likes: stats.likes + (Math.random() < viewers / 300 ? 1 : 0), viewerSum: stats.viewerSum + viewers };
+  }
+  let chat = p.chat, trivia = p.trivia, cards = p.cards, windowC = p.windowC;
+  if (live || p.testChat) {
+    const asking = trivia.state === 'question' ? 0.7 : 0; // people answer when a question is open
+    const rate = (live ? (p.live.dest === 'test' ? 0.4 : Math.min(2.2, stats.viewers / 320 + 0.15)) : 0.7) + asking;
+    const msgs = [];
+    for (let i = poisson(rate); i > 0; i--) msgs.push(makeMsg(trivia));
+    if (live && p.live.dest !== 'test' && Math.random() < 0.006 * Math.max(1, stats.viewers / 60)) {
+      const nm = pick(CHATTERS); msgs.push({ id: uid(), system: true, author: nm, text: `${nm} became a member` }); stats = { ...stats, members: stats.members + 1 };
+    }
+    if (msgs.length) {
+      ({ chat, trivia, cards, stats } = ingest({ chat, trivia, cards, stats, clock, live }, msgs));
+      windowC += msgs.filter((m) => !m.system).length;
+    }
+  }
+  trivia = advanceTrivia(trivia);
+  cards = advanceCards(cards);
+  const highlight = p.highlight && p.highlight.left > 1 ? { ...p.highlight, left: p.highlight.left - 1 } : null;
+  if (live && liveState.t % 5 === 0) { stats = { ...stats, samples: [...stats.samples, { t: liveState.t, v: stats.viewers, c: windowC }].slice(-2000) }; windowC = 0; }
+  return { ...p, clock, live: liveState, stats, chat, trivia, cards, highlight, windowC };
+}
+function findMoments(series) {
+  const order = series.map((x, i) => [x.c || 0, i]).sort((a, b) => b[0] - a[0]);
+  const out = [];
+  for (const [c, i] of order) { if (out.length >= 3 || c <= 0) break; if (out.every((o) => Math.abs(o.t - series[i].t) > Math.max(120, series[series.length - 1].t / 12))) out.push({ t: series[i].t, rate: c * 12 }); }
+  return out.sort((a, b) => a.t - b.t);
+}
+const chatPerMin = (s) => { const r = s.stats.samples.slice(-12); return r.length ? r.reduce((a, x) => a + x.c, 0) / ((r.length * 5) / 60) : 0; };
+
+/* ---------- state + actions ---------- */
+const Ctx = createContext(null);
+const useApp = () => useContext(Ctx);
+const sceneById = (s, id) => s.scenes.find((x) => x.id === id) || s.scenes[0];
+const gameOf = (s) => ({ trivia: s.trivia, cards: s.cards, chat: s.chat, highlight: s.highlight });
+function initialState() {
+  const saved = store.get(KEY, null);
+  const scenes = saved && saved.scenes && saved.scenes.length ? saved.scenes : [sceneWatch(), sceneTrivia(), sceneChatting(), sceneBRB()];
+  const onboarded = !!(saved && saved.onboarded);
+  return {
+    screen: onboarded ? 'studio' : 'welcome', onboardStep: 0, onboarded,
+    channel: saved ? saved.channel : null, engineWhere: (saved && saved.engineWhere) || 'cloud', template: 'watch',
+    scenes, programId: scenes[0].id, nextId: (scenes[1] || scenes[0]).id, editId: scenes[0].id, selected: null,
+    mode: 'edit', transition: (saved && saved.transition) || 'fade', safe: true, trans: null,
+    live: { state: 'off', t: 0 }, stats: freshStats(), windowC: 0, clock: 0, chat: [], testChat: false, lastTitle: 'Watch party + trivia',
+    trivia: { state: 'idle', round: 0, qi: -1, left: 0, total: 20, counts: [0, 0, 0, 0], answers: {}, scores: {}, auto: true, seconds: 20 },
+    cards: { on: true, queue: [], current: null, recent: [], seen: {}, printed: 0, cooldown: 5 },
+    highlight: null, audio: { mic: { vol: 0.9, muted: false } },
+    history: (saved && saved.history) || SAMPLE_HISTORY, recap: null, speed: 1, sheet: null, toasts: [], booting: onboarded,
+  };
+}
+function linkMeta(url) {
+  try {
+    const u = new URL(url); const host = u.hostname.replace(/^www\./, ''); const path = u.pathname.split('/').filter(Boolean);
+    if (/twitch\.tv$/.test(host)) return { kind: 'Live', title: `${path[0] || 'Channel'} on Twitch` };
+    if (/kick\.com$/.test(host)) return { kind: 'Live', title: `${path[0] || 'Channel'} on Kick` };
+    if (/youtu\.?be/.test(host)) return { kind: /live/.test(url) ? 'Live' : 'Video', title: 'YouTube video' };
+    return { kind: 'Video', title: host };
+  } catch { return { kind: 'Video', title: 'Video' }; }
+}
+function makeActions(setS, sRef) {
+  const up = (fn) => setS((p) => { const patch = fn(p); return patch && Object.keys(patch).length ? { ...p, ...patch } : p; });
+  const toast = (text, tone = '') => {
+    const id = uid();
+    up((p) => ({ toasts: [...p.toasts, { id, text, tone }].slice(-3) }));
+    setTimeout(() => up((p) => ({ toasts: p.toasts.filter((t) => t.id !== id) })), 2800);
+  };
+  const mapLayers = (p, fn) => p.scenes.map((sc) => ({ ...sc, layers: fn(sc.layers) }));
+  const a = {
+    up, toast,
+    setMode: (mode) => up(() => ({ mode, selected: null })),
+    openSheet: (sheet) => up(() => ({ sheet })),
+    closeSheet: () => up(() => ({ sheet: null })),
+    select: (id) => up((p) => (p.selected === id ? {} : { selected: id })),
+    editScene: (id) => up(() => ({ editId: id, selected: null })),
+    cue: (id) => up(() => ({ nextId: id })),
+    takeScene: (id) => {
+      const p = sRef.current;
+      if (id === p.programId) return;
+      up((q) => ({ trans: { from: q.programId, to: id, kind: q.transition, key: uid() }, programId: id, nextId: q.programId }));
+      toast(`On air: ${sceneById(p, id).name}`);
+    },
+    take: () => { const p = sRef.current; if (p.nextId !== p.programId) a.takeScene(p.nextId); },
+    setTransition: (transition) => up(() => ({ transition })),
+    toggleSafe: () => up((p) => ({ safe: !p.safe })),
+    addScene: () => {
+      const sc = { id: uid(), name: `Scene ${sRef.current.scenes.length + 1}`, bg: BG.slate, layers: [] };
+      up((p) => ({ scenes: [...p.scenes, sc], editId: sc.id, selected: null, mode: p.mode === 'insights' ? 'edit' : p.mode }));
+      toast(`Added ${sc.name}`);
+    },
+    renameScene: (id, name) => up((p) => ({ scenes: p.scenes.map((sc) => (sc.id === id ? { ...sc, name: name.trim() || sc.name } : sc)) })),
+    updateScene: (id, patch) => up((p) => ({ scenes: p.scenes.map((sc) => (sc.id === id ? { ...sc, ...patch } : sc)) })),
+    duplicateScene: (id) => {
+      const src = sceneById(sRef.current, id);
+      const copy = { ...src, id: uid(), name: `${src.name} copy`, layers: src.layers.map((l) => ({ ...l, id: uid() })) };
+      up((p) => { const scenes = [...p.scenes]; scenes.splice(scenes.findIndex((x) => x.id === id) + 1, 0, copy); return { scenes, editId: copy.id, selected: null }; });
+      toast(`Duplicated ${src.name}`);
+    },
+    deleteScene: (id) => {
+      const p = sRef.current;
+      if (id === p.programId || p.scenes.length < 2) return;
+      const name = sceneById(p, id).name;
+      up((q) => {
+        const scenes = q.scenes.filter((x) => x.id !== id);
+        return { scenes, editId: q.editId === id ? q.programId : q.editId, nextId: q.nextId === id ? (scenes.find((x) => x.id !== q.programId) || scenes[0]).id : q.nextId, selected: null };
+      });
+      toast(`Deleted ${name}`);
+    },
+    addLayer: (type) => { const l = L(type); up((p) => ({ scenes: p.scenes.map((sc) => (sc.id === p.editId ? { ...sc, layers: [...sc.layers, l] } : sc)), selected: l.id })); },
+    addLayerTo: (sceneId, type) => { const l = L(type); up((p) => ({ scenes: p.scenes.map((sc) => (sc.id === sceneId ? { ...sc, layers: [...sc.layers, l] } : sc)) })); toast(`Added ${TYPE_LABEL[type]} to ${sceneById(sRef.current, sceneId).name}`); },
+    updateLayer: (id, patch) => up((p) => ({ scenes: mapLayers(p, (ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))) })),
+    nudge: (id, dx, dy) => up((p) => ({ scenes: mapLayers(p, (ls) => ls.map((l) => (l.id === id && !l.locked ? { ...l, x: l.x + dx, y: l.y + dy } : l))) })),
+    deleteLayer: (id) => up((p) => ({ scenes: mapLayers(p, (ls) => ls.filter((l) => l.id !== id)), selected: p.selected === id ? null : p.selected })),
+    moveLayer: (id, dir) => up((p) => ({ scenes: mapLayers(p, (ls) => {
+      const i = ls.findIndex((l) => l.id === id); const j = clamp(i + dir, 0, ls.length - 1);
+      if (i < 0 || i === j) return ls; const out = [...ls]; [out[i], out[j]] = [out[j], out[i]]; return out;
+    }) })),
+    setVideoUrl: (id, url) => {
+      a.updateLayer(id, { url, status: 'resolving', title: '' });
+      setTimeout(() => { const m = linkMeta(url); a.updateLayer(id, { status: 'playing', title: m.title, kind: m.kind, hue: hash(url) % 360 }); toast(`Playing ${m.title}`, 'ok'); }, 1400);
+    },
+    setMic: (patch) => up((p) => ({ audio: { ...p.audio, mic: { ...p.audio.mic, ...patch } } })),
+    setTestChat: (on) => { up(() => ({ testChat: on })); toast(on ? 'Test viewers are chatting' : 'Test viewers left'); },
+    sendChat: (text) => up((p) => {
+      const m = { id: uid(), author: p.channel ? p.channel.name : 'You', role: 'host', text, hue: 38 };
+      return ingest({ chat: p.chat, trivia: p.trivia, cards: p.cards, stats: p.stats, clock: p.clock, live: p.live.state === 'live' }, [m]);
+    }),
+    showOnStream: (m) => { up(() => ({ highlight: { msg: m, left: 8 } })); toast(`Showing ${m.author}'s message on stream`); },
+    trivia: {
+      start: () => up((p) => ({ trivia: startQuestion(p.trivia) })),
+      next: () => up((p) => ({ trivia: p.trivia.state === 'question' ? { ...p.trivia, left: 1 } : startQuestion(p.trivia) })),
+      stop: () => up((p) => ({ trivia: { ...p.trivia, state: 'idle', left: 0 } })),
+      set: (patch) => up((p) => ({ trivia: { ...p.trivia, ...patch } })),
+      reset: () => up((p) => ({ trivia: { ...p.trivia, scores: {} } })),
+    },
+    cards: {
+      set: (patch) => up((p) => ({ cards: { ...p.cards, ...patch } })),
+      printFor: (name) => up((p) => ({ cards: { ...p.cards, queue: [...p.cards.queue, { name, role: '' }] } })),
+    },
+    startLive: (o) => {
+      up((p) => ({
+        sheet: null, mode: 'control', programId: o.open, nextId: o.open === p.nextId ? (p.scenes.find((x) => x.id !== o.open) || p.scenes[0]).id : p.nextId,
+        live: { state: 'countdown', count: 3, t: 0, dest: o.dest, title: o.title, privacy: o.privacy, cardsAtStart: p.cards.printed, roundsAtStart: p.trivia.round },
+        lastTitle: o.title, stats: freshStats(), chat: [], testChat: false, windowC: 0, highlight: null,
+        cards: { ...p.cards, on: o.cards, queue: [], current: null, seen: {} },
+        trivia: { ...p.trivia, state: 'idle', left: 0, scores: {}, auto: true },
+      }));
+      const steps = [[800, (p) => ({ live: { ...p.live, count: 2 } })], [1600, (p) => ({ live: { ...p.live, count: 1 } })], [2400, (p) => ({ live: { ...p.live, state: 'connecting' } })], [3800, (p) => ({ live: { ...p.live, state: 'live' } })]];
+      steps.forEach(([ms, fn]) => setTimeout(() => up((p) => (p.live.state === 'off' ? {} : fn(p))), ms));
+      setTimeout(() => {
+        if (sRef.current.live.state !== 'live') return;
+        toast(o.dest === 'test' ? 'Recording started' : o.dest === 'youtube' ? "You're live on YouTube" : "You're live", 'live');
+        if (o.trivia) up((p) => ({ trivia: startQuestion({ ...p.trivia, auto: true }) }));
+      }, 3900);
+    },
+    endLive: () => up((p) => {
+      const t = p.live.t;
+      const chatters = Object.entries(p.stats.chatters).sort((x, y) => y[1] - x[1]);
+      const champ = Object.entries(p.trivia.scores).sort((x, y) => y[1] - x[1])[0];
+      const rec = {
+        id: uid(), title: p.live.title, dest: p.live.dest, date: new Date().toISOString().slice(0, 10), seconds: t, peak: p.stats.peak,
+        avg: t ? Math.round(p.stats.viewerSum / t) : 0, messages: p.stats.messages, chatters: chatters.length, likes: p.stats.likes, members: p.stats.members,
+        cards: p.cards.printed - (p.live.cardsAtStart || 0), rounds: p.trivia.round - (p.live.roundsAtStart || 0), champion: champ ? champ[0] : null,
+        top: chatters.slice(0, 5), samples: p.stats.samples,
+      };
+      return {
+        live: { state: 'off', t: 0 }, recap: { ...rec, fresh: true }, screen: 'recap', history: [rec, ...p.history].slice(0, 40), sheet: null,
+        trivia: { ...p.trivia, state: 'idle', left: 0 }, cards: { ...p.cards, queue: [], current: null }, highlight: null,
+      };
+    }),
+    openRecap: (rec) => up(() => ({ recap: rec, screen: 'recap' })),
+    connectYouTube: () => up(() => ({ channel: SAMPLE_CHANNEL })),
+    disconnectYouTube: () => up(() => ({ channel: null })),
+    setEngine: (w) => up(() => ({ engineWhere: w, booting: true })),
+    finishOnboarding: () => up((p) => {
+      const scenes = TEMPLATES[p.template].make();
+      return { scenes, programId: scenes[0].id, nextId: scenes[1].id, editId: scenes[0].id, onboarded: true, screen: 'studio', booting: true, mode: 'edit', selected: null };
+    }),
+    skipToStudio: () => up((p) => (p.screen === 'studio' ? {} : { onboarded: true, screen: 'studio', booting: true, channel: p.channel || SAMPLE_CHANNEL })),
+    replayOnboarding: () => up((p) => (p.live.state !== 'off' ? {} : { screen: 'welcome', onboardStep: 0, sheet: null })),
+    reset: () => { store.del(KEY); setS(initialState()); },
+  };
+  return a;
+}
+
+/* ---------- hooks ---------- */
+function useSize(ref) {
+  const [size, set] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([e]) => set({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return size;
+}
+function useMedia(q) {
+  const [m, setM] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const mq = matchMedia(q); const h = () => setM(mq.matches); mq.addEventListener('change', h); return () => mq.removeEventListener('change', h); }, [q]);
+  return m;
+}
+function useOutside(ref, fn, active = true) {
+  const f = useRef(fn); f.current = fn;
+  useEffect(() => {
+    if (!active) return undefined;
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) f.current(); };
+    document.addEventListener('pointerdown', h, true);
+    return () => document.removeEventListener('pointerdown', h, true);
+  }, [active]);
+}
+function useLocal(key, initial) {
+  const [v, setV] = useState(() => store.get(key, initial));
+  return [v, (next) => { setV(next); store.set(key, next); }];
+}
+function useKeyboard(sRef, act) {
+  useEffect(() => {
+    const onKey = (e) => {
+      const s = sRef.current;
+      if (e.key === 'Escape') { if (s.sheet) act.closeSheet(); else if (s.selected) act.select(null); return; }
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || s.sheet || s.screen !== 'studio') return;
+      if (e.key === '?') return act.openSheet('shortcuts');
+      const k = e.key.toLowerCase();
+      if (k === 'e') return act.setMode('edit');
+      if (k === 'c') return act.setMode('control');
+      if (k === 'i') return act.setMode('insights');
+      if (/^[1-9]$/.test(e.key)) { const sc = s.scenes[+e.key - 1]; if (sc) (s.mode === 'edit' ? act.editScene : act.cue)(sc.id); return; }
+      if (e.code === 'Space' && s.mode === 'control') { e.preventDefault(); act.take(); return; }
+      if (s.mode === 'edit' && s.selected) {
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); act.deleteLayer(s.selected); return; }
+        const st = e.shiftKey ? 10 : 1;
+        const d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+        if (d) { e.preventDefault(); act.nudge(s.selected, d[0], d[1]); }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+function useDemoGame() {
+  const [g, setG] = useState(() => ({
+    trivia: { state: 'idle', qi: -1 }, chat: [], highlight: null,
+    cards: { on: true, queue: [{ name: 'Luna' }, { name: 'Kai' }], current: { card: makeCard({ name: 'Sora', role: 'member' }, 41), left: 3 }, recent: [] },
+  }));
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let n = 41;
+    const id = setInterval(() => {
+      n++; const name = pick(CHATTERS);
+      setG((p) => ({ ...p, cards: { ...p.cards, current: { card: makeCard({ name, role: roleOf(name) }, n), left: 3 }, queue: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => ({ name: pick(CHATTERS) })) } }));
+    }, 3400);
+    return () => clearInterval(id);
+  }, []);
+  return g;
+}
+
+/* ---------- small controls ---------- */
+function Field({ label, aside, hint, children }) {
+  return html`<div className="field"><span className="field-l"><span>${label}</span>${aside}</span>${children}${hint && html`<span className="field-h">${hint}</span>`}</div>`;
+}
+function Switch({ on, onChange, label }) {
+  return html`<button type="button" role="switch" aria-checked=${on} aria-label=${label} className=${'switch' + (on ? ' on' : '')} onClick=${() => onChange(!on)}><span className="knob"/></button>`;
+}
+function Seg({ value, options, onChange, label, size = '' }) {
+  return html`<div className=${'seg ' + size} role="radiogroup" aria-label=${label}>${options.map(([v, t, icon]) => html`
+    <button key=${v} type="button" role="radio" aria-checked=${value === v} className=${value === v ? 'on' : ''} onClick=${() => onChange(v)}>${icon && html`<${Icon} n=${icon} s=${15}/>`}${t}</button>`)}</div>`;
+}
+function Swatches({ value, onChange, label }) {
+  return html`<div className="swatches" role="radiogroup" aria-label=${label}>${SWATCHES.map((c) => html`
+    <button key=${c} type="button" role="radio" aria-checked=${value === c} aria-label=${c} className=${'sw' + (value === c ? ' on' : '')} style=${{ background: c }} onClick=${() => onChange(c)}/>`)}</div>`;
+}
+function RoleBadge({ role }) { return role ? html`<span className=${'role ' + role}>${{ member: 'Member', mod: 'Mod', host: 'Host' }[role]}</span>` : null; }
+function Spark({ values, w = 92, h = 26 }) {
+  if (values.length < 2) return html`<svg width=${w} height=${h} className="spark" aria-hidden="true"/>`;
+  const max = Math.max(...values), min = Math.min(...values);
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / Math.max(1, max - min)) * (h - 4)).toFixed(1)}`);
+  const last = pts[pts.length - 1].split(',');
+  return html`<svg width=${w} height=${h} className="spark" aria-hidden="true"><polyline points=${pts.join(' ')} style=${{ fill: 'none', stroke: 'var(--cue)', strokeWidth: 1.6, strokeLinejoin: 'round' }}/><circle cx=${last[0]} cy=${last[1]} r="2.6" style=${{ fill: 'var(--cue)' }}/></svg>`;
+}
+function Meter({ level, muted }) {
+  const ref = useRef();
+  useEffect(() => {
+    let raf, shown = 0, t = Math.random() * 100;
+    const loop = () => {
+      t += 0.07;
+      const target = muted ? 0 : level * (0.5 + 0.5 * Math.abs(Math.sin(t) * Math.sin(t * 2.7 + 1)));
+      shown = Math.max(target, shown * 0.9);
+      if (ref.current) ref.current.style.clipPath = `inset(0 ${(100 - shown * 100).toFixed(1)}% 0 0)`;
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(raf);
+  }, [level, muted]);
+  return html`<div className="meter" aria-hidden="true"><div className="meter-fill" ref=${ref}/></div>`;
+}
+
+/* ---------- the 9:16 canvas ---------- */
+function VideoBody({ l }) {
+  if (l.status === 'empty') return html`<div className="ph"><${Icon} n="link" s=${90}/><span>Paste a video link in the panel</span></div>`;
+  if (l.status === 'resolving') return html`<div className="ph"><span className="spin"/><span>Opening link…</span></div>`;
+  return html`<div className="ft" style=${{ '--h': l.hue == null ? 220 : l.hue }}>
+    <i className="ft-sun"/><i className="ft-cloud loop"/><i className="ft-cloud c2 loop"/><i className="ft-hill loop"/><i className="ft-hill near loop"/>
+    <span className="ft-badge">${l.kind === 'Live' ? html`<b className="ft-live">LIVE</b>` : '▶'} ${l.title}</span>
+    ${l.kind !== 'Live' && html`<span className="ft-prog"><i className="loop"/></span>`}
+  </div>`;
+}
+function TickerBody({ l }) {
+  const text = l.text || ' ';
+  const dur = Math.max(6, (text.length * 26) / (l.speed || 140));
+  return html`<div className="tk" style=${{ '--acc': l.accent }}>
+    ${l.label && html`<span className="tk-label">${l.label}</span>`}
+    <div className="tk-track"><div className="tk-run loop" style=${{ animationDuration: dur + 's' }}><span>${text}</span><span aria-hidden="true">${text}</span></div></div>
+  </div>`;
+}
+function TriviaBody({ t }) {
+  if (t.state === 'idle' || t.qi < 0) return html`<div className="tv tv-idle"><span className="tv-chip">TRIVIA</span><div className="tv-big">Trivia time soon!</div><div className="tv-sub">Answer in chat with A, B, C or D</div></div>`;
+  const q = QUESTIONS[t.qi];
+  const total = t.counts.reduce((a, b) => a + b, 0);
+  if (t.state === 'board') {
+    const top = Object.entries(t.scores).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return html`<div className="tv"><div className="tv-head"><span className="tv-chip">LEADERBOARD</span><span>Round ${t.round}</span></div>
+      <ol className="tv-board">${top.length ? top.map(([n, pts], i) => html`<li key=${n}><span className="tv-rank">${i + 1}</span><span className="tv-name">${n}</span><span className="tv-pts">${pts}</span></li>`) : html`<li>No correct answers yet</li>`}</ol></div>`;
+  }
+  const reveal = t.state === 'reveal';
+  return html`<div className="tv">
+    <div className="tv-head"><span className="tv-chip">ROUND ${t.round}</span><span>${reveal ? `${total} answers` : `${t.left}s`}</span></div>
+    ${!reveal && html`<div className="tv-bar"><i style=${{ width: `${(t.left / t.total) * 100}%` }}/></div>`}
+    <div className="tv-q">${q.q}</div>
+    <div className="tv-opts">${q.a.map((ans, i) => {
+      const pct = total ? Math.round((t.counts[i] / total) * 100) : 0;
+      return html`<div key=${i} className=${'tv-opt' + (reveal ? (i === q.c ? ' right' : ' wrong') : '')}>${reveal && html`<i className="tv-fill" style=${{ width: pct + '%' }}/>`}<b>${'ABCD'[i]}</b><span>${ans}</span>${reveal && html`<em>${pct}%</em>`}</div>`;
+    })}</div>
+  </div>`;
+}
+function FanCard({ card, print, cls = '' }) {
+  return html`<div className=${'fc ' + cls + (print ? ' print' : '')} style=${{ '--rc': card.rc, '--hue': card.hue }}>
+    <div className="fc-top"><span>${card.label}</span><span className="fc-no">#${card.no}</span></div>
+    <div className="fc-avatar" data-role=${card.role || ''}><span>${initials(card.name)}</span></div>
+    ${card.role && html`<div className=${'fc-role ' + card.role}>${{ member: '★ MEMBER', mod: '◆ MOD', host: '♛ HOST' }[card.role]}</div>`}
+    <div className="fc-name">${card.name}</div>
+    <div className="fc-title">${card.title}</div>
+    <div className="fc-stats">${Object.entries(card.stats).map(([k, v]) => html`<div key=${k} className="fc-stat"><span>${k}</span><i><b style=${{ width: v + '%' }}/></i><span>${v}</span></div>`)}</div>
+  </div>`;
+}
+function CardsBody({ c }) {
+  const cur = c.current && c.current.card;
+  return html`<div className=${'fm' + (c.on ? '' : ' off')}>
+    <div className="fm-window">${cur ? html`<${FanCard} key=${cur.no + cur.name} card=${cur} print/>` : html`<div className="fm-idle">${c.on ? 'Say hi in chat to get your card' : 'Card machine is off'}</div>`}</div>
+    <div className="fm-slot"><span className="fm-brand">FAN CARDS</span><span className="fm-queue">${c.queue.length ? `${c.queue.length} waiting` : c.on ? 'Ready' : 'Off'}</span><span className="fm-led"/></div>
+  </div>`;
+}
+function ChatBody({ l, chat }) {
+  const msgs = chat.filter((m) => !m.system).slice(-(l.lines || 6));
+  return html`<div className="ch">${msgs.length ? msgs.map((m) => html`<div key=${m.id} className="ch-msg"><b className=${'ch-name ' + (m.role || '')}>${m.author}</b>${m.text}</div>`) : html`<div className="ch-msg ch-empty">Chat messages appear here</div>`}</div>`;
+}
+function LayerBody({ l, game }) {
+  switch (l.type) {
+    case 'video': return html`<${VideoBody} l=${l}/>`;
+    case 'text': return html`<div className="t" style=${{ fontSize: l.size, color: l.color, background: l.bgOn ? l.bg : 'transparent', fontWeight: l.weight, textAlign: l.align }}>${l.text}</div>`;
+    case 'ticker': return html`<${TickerBody} l=${l}/>`;
+    case 'trivia': return html`<${TriviaBody} t=${game.trivia}/>`;
+    case 'cards': return html`<${CardsBody} c=${game.cards}/>`;
+    case 'chat': return html`<${ChatBody} l=${l} chat=${game.chat}/>`;
+    case 'camera': return html`<div className="cam"><div className="cam-person loop" style=${l.mirror ? { transform: 'translateX(-50%) scaleX(-1)' } : null}><i className="cam-head"/><i className="cam-body"/></div><span className="cam-label">${l.device}</span></div>`;
+    case 'image': return l.src ? html`<img className="img-fill" src=${l.src} alt=""/>` : html`<div className="ph"><${Icon} n="image" s=${96}/><span>Choose an image in the panel</span></div>`;
+    default: return null;
+  }
+}
+function Highlight({ h }) {
+  const m = h.msg;
+  return html`<div className="hl" key=${m.id}><span className="hl-av" style=${{ '--hue': m.hue == null ? hash(m.author) % 360 : m.hue }}>${initials(m.author)}</span><div><b className="hl-name">${m.author}</b><p>${m.text}</p></div></div>`;
+}
+function Canvas({ scene, scale, game, editing, program, still }) {
+  return html`<div className=${'canvas' + (still ? ' still' : '')} style=${{ transform: `scale(${scale})`, background: scene.bg || BG.night }}>
+    ${scene.layers.map((l) => (l.visible || editing) && html`<div key=${l.id} className="layer" style=${{ left: l.x, top: l.y, width: l.w, height: l.h, opacity: l.visible ? l.opacity : 0.22 }}><${LayerBody} l=${l} game=${game}/></div>`)}
+    ${program && game.highlight && html`<${Highlight} h=${game.highlight}/>`}
+  </div>`;
+}
+function FitStage({ children }) {
+  const ref = useRef(); const { w, h } = useSize(ref);
+  const sw = Math.floor(Math.max(0, Math.min(w, (h * 9) / 16)));
+  return html`<div className="fit" ref=${ref}>${sw > 20 && children(sw)}</div>`;
+}
+function Thumb({ scene, w, game }) {
+  const { s } = useApp();
+  return html`<span className="thumb" style=${{ width: w, height: Math.round((w * 16) / 9) }}><${Canvas} scene=${scene} scale=${w / W} game=${game || gameOf(s)} still/></span>`;
+}
+function BootOverlay() {
+  const { s } = useApp(); const e = ENGINES[s.engineWhere];
+  return html`<div className="boot"><span className="spin"/><strong>Starting your engine</strong><span>${e.name} · ${e.where}</span></div>`;
+}
+function SafeZones({ scale }) {
+  return SAFE.map((z) => html`<div key=${z.label} className="safe" style=${{ left: z.x * scale, top: z.y * scale, width: z.w * scale, height: z.h * scale }}><span>${z.label}</span></div>`);
+}
+function EmptyScene() {
+  const { act } = useApp();
+  return html`<div className="empty-scene"><h3>This scene is empty</h3><p>Start with a video link, some text or a game.</p>
+    <div className="quick">${['video', 'text', 'trivia', 'cards'].map((t) => html`<button key=${t} type="button" onClick=${() => act.addLayer(t)}><${Icon} n=${TYPE_ICON[t]} s=${15}/>${TYPE_LABEL[t]}</button>`)}</div></div>`;
+}
+function EditStage({ scene, sw, onAir }) {
+  const { s, act } = useApp();
+  const scale = sw / W;
+  const [guides, setGuides] = useState({ x: null, y: null });
+  const drag = useRef(null);
+  const ov = useRef();
+  function begin(e, l, mode) {
+    e.stopPropagation();
+    if (s.selected !== l.id) act.select(l.id);
+    if (l.locked) return;
+    ov.current.setPointerCapture(e.pointerId);
+    drag.current = { id: l.id, mode, x0: e.clientX, y0: e.clientY, o: { x: l.x, y: l.y, w: l.w, h: l.h } };
+  }
+  function move(e) {
+    const d = drag.current; if (!d) return;
+    const dx = (e.clientX - d.x0) / scale, dy = (e.clientY - d.y0) / scale;
+    let { x, y, w, h } = d.o;
+    if (d.mode === 'move') { x += dx; y += dy; } else {
+      if (d.mode.includes('e')) w += dx;
+      if (d.mode.includes('s')) h += dy;
+      if (d.mode.includes('w')) { x += dx; w -= dx; }
+      if (d.mode.includes('n')) { y += dy; h -= dy; }
+      if (w < 40) { if (d.mode.includes('w')) x -= 40 - w; w = 40; }
+      if (h < 40) { if (d.mode.includes('n')) y -= 40 - h; h = 40; }
+    }
+    let gx = null, gy = null;
+    if (!e.altKey && d.mode === 'move') {
+      for (const [val, off] of [[x, 0], [x + w / 2, w / 2], [x + w, w]]) for (const g of [0, W / 2, W]) if (gx === null && Math.abs(val - g) < 16) { x = g - off; gx = g; }
+      for (const [val, off] of [[y, 0], [y + h / 2, h / 2], [y + h, h]]) for (const g of [0, H / 2, H]) if (gy === null && Math.abs(val - g) < 16) { y = g - off; gy = g; }
+    }
+    setGuides({ x: gx, y: gy });
+    act.updateLayer(d.id, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+  }
+  function end() { drag.current = null; setGuides({ x: null, y: null }); }
+  return html`<div className=${'stage' + (onAir ? ' tally' : '')} style=${{ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 }}>
+    <${Canvas} scene=${scene} scale=${scale} game=${gameOf(s)} editing/>
+    ${s.safe && html`<${SafeZones} scale=${scale}/>`}
+    <div className="ov" ref=${ov} onPointerDown=${() => s.selected && act.select(null)} onPointerMove=${move} onPointerUp=${end} onPointerCancel=${end}>
+      ${scene.layers.map((l) => l.visible && html`<div key=${l.id} className=${'hit' + (l.id === s.selected ? ' sel' : '') + (l.locked ? ' locked' : '')}
+          style=${{ left: l.x * scale, top: l.y * scale, width: l.w * scale, height: l.h * scale }} onPointerDown=${(e) => begin(e, l, 'move')}>
+          ${l.id === s.selected && html`<span className="hit-tag" style=${l.y * scale > 24 ? { top: -21, left: -1 } : null}>${l.name} · ${Math.round(l.w)}×${Math.round(l.h)}</span>`}
+          ${l.id === s.selected && !l.locked && ['nw', 'ne', 'sw', 'se'].map((hd) => html`<span key=${hd} className=${'h ' + hd} onPointerDown=${(e) => begin(e, l, hd)}/>`)}
+        </div>`)}
+      ${guides.x !== null && html`<div className="guide v" style=${{ left: guides.x * scale }}/>`}
+      ${guides.y !== null && html`<div className="guide hz" style=${{ top: guides.y * scale }}/>`}
+    </div>
+    ${scene.layers.length === 0 && html`<${EmptyScene}/>`}
+    ${s.booting && html`<${BootOverlay}/>`}
+  </div>`;
+}
+function ProgramStage({ sw }) {
+  const { s, act } = useApp();
+  const scale = sw / W, g = gameOf(s), tr = s.trans;
+  useEffect(() => {
+    if (!tr) return undefined;
+    const k = tr.key;
+    const t = setTimeout(() => act.up((p) => (p.trans && p.trans.key === k ? { trans: null } : {})), 520);
+    return () => clearTimeout(t);
+  }, [tr && tr.key]);
+  const prog = sceneById(s, s.programId);
+  const from = tr && tr.kind !== 'cut' ? sceneById(s, tr.from) : null;
+  const dest = s.live.dest === 'youtube' ? 'YouTube' : s.live.dest === 'rtmp' ? 'your server' : 'the recorder';
+  return html`<div className="stage tally" style=${{ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 }}>
+    ${from && html`<div className="tr-from"><${Canvas} scene=${from} scale=${scale} game=${g}/></div>`}
+    <div key=${prog.id} className=${'tr-to' + (tr && tr.kind !== 'cut' ? ' tr-' + tr.kind : '')}><${Canvas} scene=${prog} scale=${scale} game=${g} program/></div>
+    ${s.live.state === 'countdown' && html`<div className="countdown" key=${'c' + s.live.count}><b style=${{ fontSize: Math.round(sw * 0.42) }}>${s.live.count}</b></div>`}
+    ${s.live.state === 'connecting' && html`<div className="countdown connecting"><span className="spin"/>Connecting to ${dest}…</div>`}
+    ${s.booting && html`<${BootOverlay}/>`}
+  </div>`;
+}
+function PreviewStage({ sw, scene, tone = 'next' }) {
+  const { s } = useApp();
+  return html`<div className=${'stage ' + tone} style=${{ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 }}><${Canvas} scene=${scene} scale=${sw / W} game=${gameOf(s)}/>${s.booting && html`<${BootOverlay}/>`}</div>`;
+}
+
+/* ---------- top bar ---------- */
+function Brand() { return html`<span className="brand"><span className="mark"/><span>vstream</span></span>`; }
+function EngineChip() {
+  const { s, act } = useApp(); const e = ENGINES[s.engineWhere];
+  return html`<button className="chip engine" onClick=${() => act.openSheet('settings')} title="Where your stream runs">
+    <span className=${'dot ' + (s.booting ? 'warm pulse' : 'ok')}/>${e.short}<span className="mono">${s.booting ? 'starting' : '30 fps'}</span></button>`;
+}
+function LiveControl() {
+  const { s, act } = useApp(); const st = s.live.state;
+  if (st === 'off') return html`<button className="btn primary" onClick=${() => act.openSheet('golive')} disabled=${s.booting}><span className="rec-dot"/>Go live</button>`;
+  if (st === 'countdown' || st === 'connecting') return html`<button className="btn" disabled>${st === 'countdown' ? `Starting in ${s.live.count}` : 'Connecting…'}</button>`;
+  const test = s.live.dest === 'test';
+  return html`<div className="livectl">
+    <span className=${'chip livechip ' + (test ? 'cue' : 'tally')}><span className="dot pulse"/>${test ? 'REC' : 'LIVE'}<span className="mono">${timecode(s.live.t)}</span>
+      ${!test && html`<span className="sep"/><${Icon} n="eye" s=${14}/><span className="mono">${fmtNum(s.stats.viewers)}</span>`}</span>
+    <button className="btn sm" onClick=${() => act.openSheet('end')}>End</button>
+  </div>`;
+}
+function AccountButton() {
+  const { s, act } = useApp(); const [open, setOpen] = useState(false); const ref = useRef();
+  useOutside(ref, () => setOpen(false), open);
+  const go = (sheet) => { setOpen(false); act.openSheet(sheet); };
+  return html`<div className="acct-wrap" ref=${ref}>
+    <button className="avatar-btn" onClick=${() => setOpen(!open)} aria-label="Account and settings" aria-expanded=${open}><span className="av">${s.channel ? initials(s.channel.name) : 'ME'}</span></button>
+    ${open && html`<div className="menu acct-menu" role="menu">
+      <div className="menu-head"><strong>${s.channel ? s.channel.name : 'No channel connected'}</strong><span className="muted small">Free trial · 13 days left</span></div>
+      ${[['gear', 'Settings', 'settings'], ['bolt', 'Plans', 'plans'], ['kbd', 'Keyboard shortcuts', 'shortcuts']].map(([ic, t, sh]) => html`
+        <button key=${sh} role="menuitem" className="menu-item" onClick=${() => go(sh)}><span className="menu-ico"><${Icon} n=${ic} s=${17}/></span><span><strong>${t}</strong></span></button>`)}
+    </div>`}
+  </div>`;
+}
+const MODES = [['edit', 'Edit', 'edit', 'E'], ['control', 'Control', 'scenes', 'C'], ['insights', 'Insights', 'stats', 'I']];
+function TopBar() {
+  const { s, act } = useApp();
+  return html`<header className="top">
+    <div className="top-l"><${Brand}/><span className="top-ch">${s.channel ? s.channel.name : 'No channel connected'}</span></div>
+    <nav className="modes" aria-label="Studio mode">${MODES.map(([id, label, icon, k]) => html`
+      <button key=${id} aria-pressed=${s.mode === id} onClick=${() => act.setMode(id)} title=${`${label} (${k})`}><${Icon} n=${icon} s=${16}/>${label}</button>`)}</nav>
+    <div className="top-r"><${EngineChip}/><${LiveControl}/><${AccountButton}/></div>
+  </header>`;
+}
+
+/* ---------- scenes ---------- */
+function TransitionPicker() {
+  const { s, act } = useApp();
+  return html`<${Seg} size="sm" value=${s.transition} options=${[['cut', 'Cut'], ['fade', 'Fade'], ['slide', 'Slide']]} onChange=${act.setTransition} label="Transition"/>`;
+}
+function SceneRow({ sc, i, control }) {
+  const { s, act } = useApp();
+  const [renaming, setRenaming] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const ref = useRef();
+  useOutside(ref, () => { setMenu(false); setConfirmDel(false); }, menu);
+  const onAir = sc.id === s.programId, next = sc.id === s.nextId && !onAir;
+  const active = control ? next : sc.id === s.editId;
+  const cls = 'scene-row' + (active ? ' active' : '') + (onAir ? ' onair' : '') + (next && control ? ' isnext' : '');
+  if (renaming) {
+    return html`<li className=${cls}><form className="scene-rename" onSubmit=${(e) => { e.preventDefault(); act.renameScene(sc.id, e.target.elements.nm.value); setRenaming(false); }}>
+      <${Thumb} scene=${sc} w=${46}/><input name="nm" id=${'rn-' + sc.id} defaultValue=${sc.name} autoFocus maxLength=${40} onBlur=${(e) => { act.renameScene(sc.id, e.target.value); setRenaming(false); }} aria-label="Scene name"/></form></li>`;
+  }
+  return html`<li className=${cls} ref=${ref}>
+    <button className="scene-hit" onClick=${() => (control ? act.cue(sc.id) : act.editScene(sc.id))} onDoubleClick=${() => (control ? act.takeScene(sc.id) : setRenaming(true))}
+      title=${control ? 'Click to cue · double-click to put on air' : 'Click to edit · double-click to rename'}>
+      <${Thumb} scene=${sc} w=${46}/>
+      <span className="scene-meta">
+        <span className="scene-name">${sc.name}</span>
+        <span className="scene-sub">${onAir ? html`<span className="chip tally xs"><span className="dot"/>On air</span>` : next && control ? html`<span className="chip next xs">Next</span>` : `${sc.layers.length} layer${sc.layers.length === 1 ? '' : 's'}`}</span>
+      </span>
+      ${control && i < 9 && html`<kbd className="scene-key">${i + 1}</kbd>`}
+    </button>
+    ${!control && html`<button className="icon-btn scene-more" onClick=${() => setMenu(!menu)} aria-label=${`Options for ${sc.name}`} aria-expanded=${menu}><${Icon} n="dots"/></button>`}
+    ${menu && html`<div className="menu scene-menu" role="menu">
+      <button role="menuitem" className="menu-item" onClick=${() => { setMenu(false); setRenaming(true); }}><span className="menu-ico"><${Icon} n="edit" s=${16}/></span><strong>Rename</strong></button>
+      <button role="menuitem" className="menu-item" onClick=${() => { setMenu(false); act.duplicateScene(sc.id); }}><span className="menu-ico"><${Icon} n="copy" s=${16}/></span><strong>Duplicate</strong></button>
+      ${confirmDel ? html`<button role="menuitem" className="menu-item" onClick=${() => { setMenu(false); act.deleteScene(sc.id); }}><span className="menu-ico" style=${{ color: 'var(--tally)' }}><${Icon} n="trash" s=${16}/></span><span><strong>Delete for good</strong><small>Its layers go too</small></span></button>`
+        : html`<button role="menuitem" className="menu-item" disabled=${onAir || s.scenes.length < 2} onClick=${() => setConfirmDel(true)}><span className="menu-ico"><${Icon} n="trash" s=${16}/></span><span><strong>Delete</strong>${onAir && html`<small>On air: take another scene first</small>`}</span></button>`}
+    </div>`}
+  </li>`;
+}
+function ScenesRail() {
+  const { s, act } = useApp(); const control = s.mode === 'control';
+  return html`<aside className="rail" aria-label="Scenes">
+    <div className="sec-head"><span className="label">Scenes</span><button className="icon-btn" onClick=${act.addScene} title="New scene" aria-label="New scene"><${Icon} n="plus"/></button></div>
+    <ol className="scene-list">${s.scenes.map((sc, i) => html`<${SceneRow} key=${sc.id} sc=${sc} i=${i} control=${control}/>`)}</ol>
+    <div className="rail-foot">${control ? html`Click a scene to cue it, then Take. Keys 1–9 cue, Space takes.` : html`Click a scene to edit it. Double-click to rename.`}</div>
+  </aside>`;
+}
+
+/* ---------- edit mode ---------- */
+function EditCenter() {
+  const { s, act } = useApp();
+  const scene = sceneById(s, s.editId); const onAir = scene.id === s.programId;
+  return html`<div className="stage-area">
+    <div className="stage-bar">
+      <div className="stage-title"><span className="label">Editing</span><strong>${scene.name}</strong>
+        ${onAir ? html`<span className="chip tally xs"><span className="dot"/>On air: changes show right away</span>` : html`<span className="chip xs">Not on air</span>`}</div>
+      <div className="stage-tools">
+        <button className="chip toggle" aria-pressed=${s.safe} onClick=${act.toggleSafe} title="Shows where YouTube's buttons, title and chat cover a vertical live"><${Icon} n="safe" s=${14}/>Shorts safe zones</button>
+        ${!onAir && html`<button className="btn sm" onClick=${() => act.takeScene(scene.id)}>Put on air</button>`}
+      </div>
+    </div>
+    <div className="stage-row">
+      <${FitStage}>${(sw) => html`<${EditStage} scene=${scene} sw=${sw} onAir=${onAir}/>`}<//>
+      ${!onAir && html`<button className="pip" onClick=${() => act.editScene(s.programId)} title="Edit the scene that's on air"><span className="chip tally xs"><span className="dot"/>On air</span><${Thumb} scene=${sceneById(s, s.programId)} w=${76}/></button>`}
+    </div>
+  </div>`;
+}
+function LayerRow({ l }) {
+  const { s, act } = useApp(); const sel = s.selected === l.id;
+  return html`<li className=${'layer-row' + (sel ? ' sel' : '') + (!l.visible ? ' hidden' : '')}>
+    <button className="layer-hit" onClick=${() => act.up(() => ({ selected: sel ? null : l.id }))} aria-pressed=${sel}>
+      <span className="layer-ico"><${Icon} n=${TYPE_ICON[l.type]} s=${15}/></span><span className="layer-name">${l.name}</span>${l.type === 'video' && l.status === 'resolving' && html`<span className="spin"/>`}</button>
+    <button className="icon-btn" onClick=${() => act.updateLayer(l.id, { visible: !l.visible })} aria-label=${(l.visible ? 'Hide ' : 'Show ') + l.name} title=${l.visible ? 'Hide' : 'Show'}><${Icon} n=${l.visible ? 'eye' : 'eyeOff'} s=${16}/></button>
+    <button className=${'icon-btn' + (l.locked ? ' on' : '')} onClick=${() => act.updateLayer(l.id, { locked: !l.locked })} aria-label=${(l.locked ? 'Unlock ' : 'Lock ') + l.name} title=${l.locked ? 'Unlock' : 'Lock'}><${Icon} n=${l.locked ? 'lock' : 'unlock'} s=${16}/></button>
+  </li>`;
+}
+function LayersPanel() {
+  const { s, act } = useApp();
+  const scene = sceneById(s, s.editId);
+  const [adding, setAdding] = useState(false); const ref = useRef();
+  useOutside(ref, () => setAdding(false), adding);
+  const list = [...scene.layers].reverse();
+  return html`<section className="sec layers" aria-label="Layers">
+    <div className="sec-head"><span className="label">Layers · top first</span>
+      <div className="add-wrap" ref=${ref}><button className="btn sm primary" onClick=${() => setAdding(!adding)} aria-expanded=${adding}><${Icon} n="plus" s=${15}/>Add</button>
+        ${adding && html`<div className="menu add-menu" role="menu">${SOURCES.map(([type, desc]) => html`
+          <button key=${type} role="menuitem" className="menu-item" onClick=${() => { act.addLayer(type); setAdding(false); }}><span className="menu-ico"><${Icon} n=${TYPE_ICON[type]} s=${17}/></span><span><strong>${TYPE_LABEL[type]}</strong><small>${desc}</small></span></button>`)}</div>`}
+      </div>
+    </div>
+    ${list.length ? html`<ul className="layer-list">${list.map((l) => html`<${LayerRow} key=${l.id} l=${l}/>`)}</ul>` : html`<p className="muted small">Nothing in ${scene.name} yet. Add a video link, text or a game.</p>`}
+  </section>`;
+}
+function VideoProps({ l }) {
+  const { act } = useApp();
+  const [url, setUrl] = useState(l.url || ''); const [err, setErr] = useState('');
+  useEffect(() => { setUrl(l.url || ''); setErr(''); }, [l.id]);
+  const submit = (e) => {
+    e.preventDefault(); const u = url.trim();
+    if (!/^https?:\/\/[^\s.]+\.[^\s]+/.test(u)) { setErr('Paste a full link that starts with https://'); return; }
+    setErr(''); act.setVideoUrl(l.id, u);
+  };
+  return html`<form className="field" onSubmit=${submit}>
+    <span className="field-l">Video link</span>
+    <div className="input-row"><input id=${'url-' + l.id} value=${url} onChange=${(e) => setUrl(e.target.value)} placeholder="https://twitch.tv/… or youtu.be/…" inputMode="url" autoComplete="off" aria-label="Video link"/>
+      <button className="btn sm primary" disabled=${!url.trim() || l.status === 'resolving'}>${l.status === 'resolving' ? 'Opening…' : 'Play'}</button></div>
+    ${err ? html`<span className="field-err">${err}</span>` : html`<span className="field-h">${l.status === 'playing' ? `Playing: ${l.title}` : 'YouTube, Twitch, Kick, or a direct .mp4 / .m3u8 link'}</span>`}
+  </form>`;
+}
+function ImageProps({ l }) {
+  const { act } = useApp();
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { act.toast('Choose an image file: PNG, JPG, GIF or WebP'); return; }
+    if (f.size > 4e6) { act.toast('That image is over 4 MB. Choose a smaller one.'); return; }
+    const r = new FileReader(); r.onload = () => act.updateLayer(l.id, { src: r.result }); r.readAsDataURL(f);
+  };
+  return html`<${Field} label="Image file" hint="PNG, JPG, GIF or WebP, up to 4 MB"><input id=${'img-' + l.id} type="file" accept="image/*" className="file" onChange=${onFile} aria-label="Image file"/><//>`;
+}
+function PropsPanel() {
+  const { s, act } = useApp();
+  const scene = sceneById(s, s.editId);
+  const l = scene.layers.find((x) => x.id === s.selected);
+  if (!l) return html`<${SceneProps} scene=${scene}/>`;
+  const set = (patch) => act.updateLayer(l.id, patch);
+  const goGames = (tab) => { store.set('vs-ctab', tab); act.setMode('control'); };
+  let body = null;
+  if (l.type === 'text') body = html`
+    <${Field} label="Text"><textarea id=${'tx-' + l.id} rows="2" value=${l.text} onChange=${(e) => set({ text: e.target.value })} aria-label="Text"/><//>
+    <${Field} label="Size" aside=${html`<span className="mono">${l.size}px</span>`}><input type="range" min="24" max="180" value=${l.size} onChange=${(e) => set({ size: +e.target.value })} aria-label="Text size"/><//>
+    <${Field} label="Weight"><${Seg} size="sm" value=${l.weight} options=${[[500, 'Regular'], [700, 'Bold'], [900, 'Black']]} onChange=${(v) => set({ weight: v })} label="Weight"/><//>
+    <${Field} label="Text color"><${Swatches} value=${l.color} onChange=${(c) => set({ color: c })} label="Text color"/><//>
+    <div className="opt-row"><span>Background</span><${Switch} on=${l.bgOn} onChange=${(v) => set({ bgOn: v })} label="Background"/></div>
+    ${l.bgOn && html`<${Swatches} value=${l.bg} onChange=${(c) => set({ bg: c })} label="Background color"/>`}`;
+  else if (l.type === 'ticker') body = html`
+    <${Field} label="Message"><textarea id=${'tk-' + l.id} rows="2" value=${l.text} onChange=${(e) => set({ text: e.target.value })} aria-label="Ticker message"/><//>
+    <${Field} label="Label"><input id=${'tl-' + l.id} value=${l.label} maxLength=${10} onChange=${(e) => set({ label: e.target.value.toUpperCase() })} aria-label="Ticker label"/><//>
+    <${Field} label="Speed" aside=${html`<span className="mono">${l.speed} px/s</span>`}><input type="range" min="60" max="260" step="10" value=${l.speed} onChange=${(e) => set({ speed: +e.target.value })} aria-label="Ticker speed"/><//>
+    <${Field} label="Label color"><${Swatches} value=${l.accent} onChange=${(c) => set({ accent: c })} label="Label color"/><//>`;
+  else if (l.type === 'video') body = html`<${VideoProps} l=${l}/>
+    <${Field} label="Volume" aside=${html`<span className="mono">${Math.round(l.volume * 100)}%</span>`}><input type="range" min="0" max="1.5" step="0.05" value=${l.volume} onChange=${(e) => set({ volume: +e.target.value })} aria-label="Video volume"/><//>`;
+  else if (l.type === 'trivia') body = html`<div className="tips"><span>Trivia runs from Control. Questions open for ${s.trivia.seconds} seconds, then show the answer and the leaderboard.</span><button className="link" onClick=${() => goGames('trivia')}>Open trivia controls</button></div>`;
+  else if (l.type === 'cards') body = html`<div className="tips"><span>A viewer's first message prints their card; typing “card” prints another after ${s.cards.cooldown} min. Members, mods and you get a colored frame.</span><button className="link" onClick=${() => goGames('cards')}>Open Fan Cards controls</button></div>`;
+  else if (l.type === 'chat') body = html`<${Field} label="Messages shown" aside=${html`<span className="mono">${l.lines}</span>`}><input type="range" min="3" max="10" value=${l.lines} onChange=${(e) => set({ lines: +e.target.value })} aria-label="Messages shown"/><//>`;
+  else if (l.type === 'camera') body = html`
+    <${Field} label="Camera" hint="Video goes from this device to the engine."><select id=${'cm-' + l.id} value=${l.device} onChange=${(e) => set({ device: e.target.value })} aria-label="Camera device">${['Front camera', 'Logitech C920', 'OBS Virtual Camera'].map((d) => html`<option key=${d}>${d}</option>`)}</select><//>
+    <div className="opt-row"><span>Mirror</span><${Switch} on=${l.mirror} onChange=${(v) => set({ mirror: v })} label="Mirror"/></div>`;
+  else if (l.type === 'image') body = html`<${ImageProps} l=${l}/>`;
+  return html`<section className="sec props" aria-label="Properties">
+    <div className="sec-head"><span className="label">${TYPE_LABEL[l.type]}</span>
+      <div className="row-actions">
+        <button className="icon-btn" onClick=${() => act.moveLayer(l.id, 1)} title="Bring forward" aria-label="Bring forward"><${Icon} n="up" s=${16}/></button>
+        <button className="icon-btn" onClick=${() => act.moveLayer(l.id, -1)} title="Send backward" aria-label="Send backward"><${Icon} n="down" s=${16}/></button>
+        <button className="icon-btn danger" onClick=${() => act.deleteLayer(l.id)} title="Delete (Del)" aria-label=${'Delete ' + l.name}><${Icon} n="trash" s=${16}/></button>
+      </div>
+    </div>
+    <div className="form">
+      <${Field} label="Name"><input id=${'nm-' + l.id} value=${l.name} onChange=${(e) => set({ name: e.target.value })} aria-label="Layer name"/><//>
+      ${body}
+      <${Field} label="Position and size" hint="In stage pixels (1080 × 1920)">
+        <div className="grid4">${[['x', 'X'], ['y', 'Y'], ['w', 'W'], ['h', 'H']].map(([k, t]) => html`
+          <label key=${k} className="num-f" htmlFor=${k + '-' + l.id}><span>${t}</span><input id=${k + '-' + l.id} type="number" value=${Math.round(l[k])} onChange=${(e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) set({ [k]: k === 'w' || k === 'h' ? Math.max(20, v) : v }); }}/></label>`)}</div><//>
+      <${Field} label="Opacity" aside=${html`<span className="mono">${Math.round(l.opacity * 100)}%</span>`}><input type="range" min="0.1" max="1" step="0.05" value=${l.opacity} onChange=${(e) => set({ opacity: +e.target.value })} aria-label="Opacity"/><//>
+    </div>
+  </section>`;
+}
+function SceneProps({ scene }) {
+  const { s, act } = useApp(); const onAir = scene.id === s.programId;
+  return html`<section className="sec props" aria-label="Scene settings">
+    <div className="sec-head"><span className="label">Scene</span></div>
+    <div className="form">
+      <${Field} label="Name"><input id=${'sn-' + scene.id} value=${scene.name} onChange=${(e) => act.updateScene(scene.id, { name: e.target.value })} aria-label="Scene name"/><//>
+      <${Field} label="Background"><div className="bg-swatches" role="radiogroup" aria-label="Background">${Object.entries(BG).map(([k, css]) => html`
+        <button key=${k} type="button" role="radio" aria-checked=${scene.bg === css} aria-label=${BG_NAMES[k]} title=${BG_NAMES[k]} className=${'bg-sw' + (scene.bg === css ? ' on' : '')} style=${{ background: css }} onClick=${() => act.updateScene(scene.id, { bg: css })}/>`)}</div><//>
+      <div className="btn-row"><button className="btn sm" onClick=${() => act.duplicateScene(scene.id)}><${Icon} n="copy" s=${15}/>Duplicate</button>
+        ${!onAir && html`<button className="btn sm" onClick=${() => act.takeScene(scene.id)}>Put on air</button>`}</div>
+      <div className="tips"><strong>Editing on the stage</strong>
+        <span>Click a layer to select it. Drag to move, drag a corner to resize. Layers snap to the center and edges; hold Alt to place freely.</span>
+        <span>Arrow keys nudge by 1 px, Shift + arrows by 10 px.</span></div>
+    </div>
+  </section>`;
+}
+
+/* ---------- control mode ---------- */
+function StatsStrip({ compact }) {
+  const { s } = useApp();
+  const live = s.live.state === 'live', test = s.live.dest === 'test';
+  const items = [
+    { k: 'Watching now', v: live && !test ? fmtNum(s.stats.viewers) : '—', sub: live ? (test ? 'Test recording' : `Peak ${fmtNum(s.stats.peak)}`) : 'Starts when you go live', spark: s.stats.samples.slice(-36).map((x) => x.v) },
+    { k: 'Chat per min', v: live ? chatPerMin(s).toFixed(1) : '—', sub: `${fmtNum(s.stats.messages)} messages` },
+    { k: 'Likes', v: live && !test ? fmtNum(s.stats.likes) : '—', sub: live ? `${s.stats.members} new member${s.stats.members === 1 ? '' : 's'}` : 'YouTube likes' },
+    { k: 'Stream health', v: live ? 'Excellent' : s.booting ? 'Starting' : 'Ready', ok: !s.booting, sub: '30 fps · 6.0 Mbps' },
+  ];
+  return html`<div className=${'strip' + (compact ? ' compact' : '')}>${items.map((it) => html`
+    <div key=${it.k}><span className="label">${it.k}</span><div className="strip-row"><strong className=${it.ok ? 'ok' : ''}>${it.v}</strong>${it.spark && !compact && live && html`<${Spark} values=${it.spark}/>`}</div><span className="strip-sub">${it.sub}</span></div>`)}</div>`;
+}
+function ControlCenter() {
+  const { s, act } = useApp();
+  const prog = sceneById(s, s.programId), next = sceneById(s, s.nextId);
+  return html`<div className="stage-area">
+    <${StatsStrip}/>
+    <div className="monitors">
+      <div className="mon"><div className="mon-label"><span className="chip tally xs"><span className="dot"/>On air</span><strong>${prog.name}</strong></div>
+        <${FitStage}>${(sw) => html`<${ProgramStage} sw=${sw}/>`}<//></div>
+      <div className="mon"><div className="mon-label"><span className="chip next xs">Next</span><strong>${next.name}</strong></div>
+        <${FitStage}>${(sw) => html`<${PreviewStage} sw=${sw} scene=${next}/>`}<//>
+        <div className="take-row"><${TransitionPicker}/><button className="btn primary take" onClick=${act.take} disabled=${s.nextId === s.programId}>Take <kbd>Space</kbd></button></div></div>
+    </div>
+  </div>`;
+}
+function ChatPanel() {
+  const { s, act } = useApp();
+  const live = s.live.state === 'live';
+  const listRef = useRef(); const [stick, setStick] = useState(true); const [text, setText] = useState('');
+  const msgs = s.chat.slice(-120);
+  useEffect(() => { const el = listRef.current; if (el && stick) el.scrollTop = el.scrollHeight; }, [s.chat.length, stick]);
+  const onScroll = () => { const el = listRef.current; setStick(el.scrollHeight - el.scrollTop - el.clientHeight < 40); };
+  const send = (e) => { e.preventDefault(); if (!text.trim()) return; act.sendChat(text.trim()); setText(''); setStick(true); };
+  return html`<div className="chat">
+    ${!live && html`<div className="rehearse"><div><strong>Test viewers</strong><span>Rehearse with simulated chat. Nothing goes to YouTube.</span></div><${Switch} on=${s.testChat} onChange=${act.setTestChat} label="Test viewers"/></div>`}
+    <div className="chat-list" ref=${listRef} onScroll=${onScroll} aria-live="off">
+      ${msgs.length === 0 ? html`<div className="empty"><${Icon} n="chat" s=${28}/><strong>No messages yet</strong><span>${live ? 'Messages from your viewers show up here.' : 'Chat shows up here when you go live. Turn on test viewers to rehearse the games.'}</span></div>`
+        : msgs.map((m) => (m.system ? html`<div key=${m.id} className="msg sys"><${Icon} n="sparkle" s=${14}/>${m.text}</div>` : html`
+          <div key=${m.id} className=${'msg' + (m.role === 'host' ? ' host' : '')}>
+            <span className="av" style=${{ '--hue': m.hue == null ? hash(m.author) % 360 : m.hue }}>${initials(m.author)}</span>
+            <div className="msg-body"><span className=${'msg-name ' + (m.role || '')}>${m.author}<${RoleBadge} role=${m.role}/></span><span className="msg-text">${m.text}</span></div>
+            <button className="msg-act" onClick=${() => act.showOnStream(m)} title="Show on stream for 8 seconds" aria-label=${`Show ${m.author}'s message on stream`}><${Icon} n="pin" s=${15}/></button>
+          </div>`))}
+    </div>
+    ${!stick && html`<button className="jump" onClick=${() => setStick(true)}>New messages<${Icon} n="down" s=${14}/></button>`}
+    <form className="composer" onSubmit=${send}>
+      <input id="chat-input" value=${text} onChange=${(e) => setText(e.target.value)} placeholder=${`Chat as ${s.channel ? s.channel.name : 'you'}`} maxLength=${200} autoComplete="off" aria-label="Chat message"/>
+      <button className="btn sm primary" disabled=${!text.trim()}>Send</button>
+    </form>
+  </div>`;
+}
+function OnAirWarning({ type }) {
+  const { s, act } = useApp();
+  const prog = sceneById(s, s.programId);
+  if (prog.layers.some((l) => l.type === type && l.visible)) return null;
+  const other = s.scenes.find((sc) => sc.id !== prog.id && sc.layers.some((l) => l.type === type && l.visible));
+  const what = TYPE_LABEL[type];
+  return html`<div className="note warn"><${Icon} n="warn" s=${16}/><div><strong>${what} isn't in “${prog.name}”.</strong> Viewers can still take part, but they can't see it.
+    ${' '}${other ? html`<button className="link" onClick=${() => act.takeScene(other.id)}>Put “${other.name}” on air</button>` : html`<button className="link" onClick=${() => act.addLayerTo(prog.id, type)}>Add ${what} to this scene</button>`}</div></div>`;
+}
+function TriviaPanel() {
+  const { s, act } = useApp();
+  const t = s.trivia; const q = t.qi >= 0 ? QUESTIONS[t.qi] : null;
+  const total = t.counts.reduce((a, b) => a + b, 0);
+  const board = Object.entries(t.scores).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const phase = { idle: 'Not running', question: 'Question open', reveal: 'Showing the answer', board: 'Showing the leaderboard' }[t.state];
+  return html`<div className="game">
+    <div className="game-status"><span className=${'chip ' + (t.state === 'idle' ? '' : 'cue')}>${t.state !== 'idle' && html`<span className="dot pulse"/>`}${phase}</span>${t.round > 0 && html`<span className="muted small">Round ${t.round}</span>`}</div>
+    <${OnAirWarning} type="trivia"/>
+    ${q && t.state !== 'idle' ? html`<div className="q-card">
+        <p className="q-text">${q.q}</p>
+        ${t.state === 'question' && html`<div className="q-timer"><i style=${{ width: (t.left / t.total) * 100 + '%' }}/></div>`}
+        <ul className="q-opts">${q.a.map((ans, i) => html`<li key=${i} className=${t.state !== 'question' && i === q.c ? 'right' : ''}><i style=${{ width: (total ? (t.counts[i] / total) * 100 : 0) + '%' }}/><b>${'ABCD'[i]}</b><span className="q-a">${ans}</span><span className="mono small">${t.counts[i]}</span></li>`)}</ul>
+        <p className="muted small">${total} answer${total === 1 ? '' : 's'}${t.state === 'question' ? ` · closes in ${t.left}s` : ''}</p>
+      </div>` : html`<div className="empty sm"><${Icon} n="trivia" s=${26}/><span>Questions run on their own: ${t.seconds} seconds to answer, then the answer, then the leaderboard.</span></div>`}
+    <div className="btn-row">${t.state === 'idle' ? html`<button className="btn primary" onClick=${act.trivia.start}><${Icon} n="play" s=${15}/>Start trivia</button>`
+      : html`<button className="btn" onClick=${act.trivia.next}>${t.state === 'question' ? 'Close question now' : 'Next question'}</button><button className="btn ghost danger-t" onClick=${act.trivia.stop}>Stop</button>`}</div>
+    <div className="opt-row"><span>Keep going after each round</span><${Switch} on=${t.auto} onChange=${(v) => act.trivia.set({ auto: v })} label="Keep going after each round"/></div>
+    <div className="opt-row"><span>Time to answer</span><${Seg} size="sm" value=${t.seconds} options=${[[15, '15s'], [20, '20s'], [30, '30s']]} onChange=${(v) => act.trivia.set({ seconds: v })} label="Time to answer"/></div>
+    <div className="sub-head"><span className="label">Leaderboard</span>${board.length > 0 && html`<button className="link small" onClick=${act.trivia.reset}>Reset</button>`}</div>
+    ${board.length ? html`<ol className="board">${board.map(([n, pts], i) => html`<li key=${n}><span className="rank">${i + 1}</span><span>${n}</span><span className="mono">${pts}</span></li>`)}</ol>` : html`<p className="muted small">Correct answers score 10 points.</p>`}
+  </div>`;
+}
+function CardsPanel() {
+  const { s, act } = useApp(); const c = s.cards; const [name, setName] = useState('');
+  const submit = (e) => { e.preventDefault(); const n = name.trim(); if (!n) return; act.cards.printFor(n); act.toast(`Queued a card for ${n}`); setName(''); };
+  return html`<div className="game">
+    <div className="machine-row"><div><strong>Card machine</strong><span className="muted small">${c.on ? "A viewer's first message prints their card." : 'Off: nobody gets a card.'}</span></div><${Switch} on=${c.on} onChange=${(v) => act.cards.set({ on: v })} label="Card machine"/></div>
+    <${OnAirWarning} type="cards"/>
+    <div className="printing">${c.current ? html`<${FanCard} key=${c.current.card.no} card=${c.current.card}/><div><span className="label">Printing now</span><strong>${c.current.card.name}</strong><span className="muted small">${c.current.card.label} · ${c.current.card.title}</span></div>`
+      : html`<div className="empty sm" style=${{ width: '100%' }}><span>${c.queue.length ? 'Starting the next card…' : c.on ? 'Nobody waiting. New chatters get a card automatically.' : 'Turn the machine on to print cards.'}</span></div>`}</div>
+    <div className="sub-head"><span className="label">In line · ${c.queue.length}</span></div>
+    ${c.queue.length ? html`<ol className="queue">${c.queue.slice(0, 8).map((q, i) => html`<li key=${q.name + i}>${q.name}<${RoleBadge} role=${q.role}/></li>`)}${c.queue.length > 8 && html`<li className="muted">+${c.queue.length - 8} more</li>`}</ol>` : html`<p className="muted small">Lines of 5 or more print faster.</p>`}
+    <div className="sub-head"><span className="label">Printed · ${c.printed}</span></div>
+    ${c.recent.length ? html`<div className="recent">${c.recent.slice(0, 8).map((cd) => html`<${FanCard} key=${cd.no + cd.name} card=${cd}/>`)}</div>` : html`<p className="muted small">Printed cards collect here.</p>`}
+    <form className="inline-form" onSubmit=${submit}><input id="print-for" value=${name} onChange=${(e) => setName(e.target.value)} placeholder="Print a card for…" maxLength=${40} aria-label="Viewer name"/><button className="btn sm" disabled=${!name.trim() || !c.on}>Print</button></form>
+    <div className="opt-row"><span>Another card after</span><${Seg} size="sm" value=${c.cooldown} options=${[[1, '1 min'], [5, '5 min'], [15, '15 min']]} onChange=${(v) => act.cards.set({ cooldown: v })} label="Time before another card"/></div>
+  </div>`;
+}
+function ControlPanel() {
+  const { s } = useApp();
+  const [tab, setTab] = useLocal('vs-ctab', 'chat');
+  const tabs = [['chat', 'Chat', s.chat.length ? html`<span className="count">${s.chat.length > 99 ? '99+' : s.chat.length}</span>` : null],
+    ['trivia', 'Trivia', s.trivia.state !== 'idle' ? html`<span className="dot pulse" style=${{ color: 'var(--cue)' }}/>` : null],
+    ['cards', 'Fan Cards', s.cards.queue.length ? html`<span className="count">${s.cards.queue.length}</span>` : null]];
+  return html`<div className="ctx-inner">
+    <div className="tabs" role="tablist" aria-label="Live tools">${tabs.map(([id, label, extra]) => html`<button key=${id} role="tab" className="tab" aria-selected=${tab === id} onClick=${() => setTab(id)}>${label}${extra}</button>`)}</div>
+    <div className="tab-body" role="tabpanel">${tab === 'chat' ? html`<${ChatPanel}/>` : tab === 'trivia' ? html`<${TriviaPanel}/>` : html`<${CardsPanel}/>`}</div>
+  </div>`;
+}
+function AudioStrip() {
+  const { s, act } = useApp();
+  const scene = sceneById(s, s.mode === 'edit' ? s.editId : s.programId);
+  const chans = [{ id: 'mic', name: 'Microphone', icon: 'mic', vol: s.audio.mic.vol, muted: s.audio.mic.muted, level: 0.62 },
+    ...scene.layers.filter((l) => l.type === 'video' || l.type === 'camera').map((l) => ({ id: l.id, name: l.name, icon: TYPE_ICON[l.type], vol: l.volume == null ? 1 : l.volume, muted: !!l.muted, level: l.visible && l.status !== 'empty' && l.status !== 'resolving' ? 0.72 : 0 }))];
+  const setVol = (c, v) => (c.id === 'mic' ? act.setMic({ vol: v }) : act.updateLayer(c.id, { volume: v }));
+  const toggle = (c) => (c.id === 'mic' ? act.setMic({ muted: !c.muted }) : act.updateLayer(c.id, { muted: !c.muted }));
+  return html`<div className="mixer" aria-label="Audio">
+    <span className="label">Audio · ${s.mode === 'edit' ? scene.name : 'on air'}</span>
+    <div className="mixer-chans">${chans.map((c) => html`<div key=${c.id} className="chan">
+      <button className=${'icon-btn' + (c.muted ? ' muted' : '')} onClick=${() => toggle(c)} aria-label=${(c.muted ? 'Unmute ' : 'Mute ') + c.name} title=${c.muted ? 'Unmute' : 'Mute'}><${Icon} n=${c.muted ? (c.id === 'mic' ? 'micOff' : 'volOff') : c.id === 'mic' ? 'mic' : 'vol'} s=${16}/></button>
+      <span className="chan-name">${c.name}</span><span className="chan-v">${Math.round(c.vol * 100)}%</span>
+      <${Meter} level=${c.level * Math.min(1, c.vol)} muted=${c.muted}/>
+      <input type="range" min="0" max="1.5" step="0.05" value=${c.vol} onChange=${(e) => setVol(c, +e.target.value)} aria-label=${c.name + ' volume'}/>
+    </div>`)}</div>
+  </div>`;
+}
+
+/* ---------- charts + insights ---------- */
+function Chart({ series, label, height = 200 }) {
+  const ref = useRef(); const { w } = useSize(ref); const [hover, setHover] = useState(null);
+  const pad = { l: 40, r: 14, t: 16, b: 26 };
+  const iw = Math.max(1, w - pad.l - pad.r), ih = height - pad.t - pad.b;
+  const tMin = series.length ? series[0].t : 0, tMax = series.length ? series[series.length - 1].t : 1;
+  const vMax = niceMax(Math.max(1, ...series.map((p) => p.v)));
+  const x = (t) => pad.l + ((t - tMin) / Math.max(1, tMax - tMin)) * iw;
+  const y = (v) => pad.t + ih - (v / vMax) * ih;
+  const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const area = series.length ? `${line}L${x(tMax).toFixed(1)},${pad.t + ih}L${x(tMin).toFixed(1)},${pad.t + ih}Z` : '';
+  const onMove = (e) => {
+    if (!series.length) return; const r = ref.current.getBoundingClientRect(); const px = e.clientX - r.left;
+    let best = series[0]; for (const p of series) if (Math.abs(x(p.t) - px) < Math.abs(x(best.t) - px)) best = p; setHover(best);
+  };
+  const last = series[series.length - 1];
+  return html`<div className="chart" ref=${ref} onPointerMove=${onMove} onPointerLeave=${() => setHover(null)}>
+    ${w > 0 && html`<svg width=${w} height=${height} role="img" aria-label=${label + ' over time'}>
+      ${[0, 0.5, 1].map((f) => html`<g key=${f}><line x1=${pad.l} x2=${w - pad.r} y1=${y(vMax * f)} y2=${y(vMax * f)} className="grid"/><text x=${pad.l - 8} y=${y(vMax * f) + 4} textAnchor="end" className="axis">${fmtNum(vMax * f)}</text></g>`)}
+      ${[tMin, (tMin + tMax) / 2, tMax].map((t, i) => html`<text key=${i} x=${x(t)} y=${height - 6} textAnchor=${i === 0 ? 'start' : i === 2 ? 'end' : 'middle'} className="axis">${timecode(t)}</text>`)}
+      <path d=${area} style=${{ fill: 'var(--cue)', fillOpacity: 0.14 }}/>
+      <path d=${line} style=${{ fill: 'none', stroke: 'var(--cue)', strokeWidth: 2, strokeLinejoin: 'round' }}/>
+      ${last && html`<circle cx=${x(last.t)} cy=${y(last.v)} r="4" style=${{ fill: 'var(--cue)' }}/>`}
+      ${hover && html`<g><line x1=${x(hover.t)} x2=${x(hover.t)} y1=${pad.t} y2=${pad.t + ih} className="cursor"/><circle cx=${x(hover.t)} cy=${y(hover.v)} r="5" style=${{ fill: 'var(--cue)', stroke: 'var(--panel)', strokeWidth: 2 }}/></g>`}
+    </svg>`}
+    ${hover && html`<div className="tip" style=${{ left: clamp(x(hover.t), 70, Math.max(70, w - 70)) }}><strong className="mono">${fmtNum(hover.v)}</strong> ${label.toLowerCase()} at <span className="mono">${timecode(hover.t)}</span></div>`}
+  </div>`;
+}
+function Bars({ items, height = 190 }) {
+  const ref = useRef(); const { w } = useSize(ref);
+  const pad = { l: 36, r: 6, t: 20, b: 26 };
+  const max = niceMax(Math.max(1, ...items.map((i) => i.v)));
+  const iw = Math.max(1, w - pad.l - pad.r), ih = height - pad.t - pad.b, bw = iw / Math.max(1, items.length);
+  return html`<div className="chart" ref=${ref}>${w > 0 && html`<svg width=${w} height=${height} role="img" aria-label="Average viewers per stream">
+    ${[0, 0.5, 1].map((f) => html`<g key=${f}><line x1=${pad.l} x2=${w - pad.r} y1=${pad.t + ih - f * ih} y2=${pad.t + ih - f * ih} className="grid"/><text x=${pad.l - 8} y=${pad.t + ih - f * ih + 4} textAnchor="end" className="axis">${fmtNum(max * f)}</text></g>`)}
+    ${items.map((it, i) => { const h = (it.v / max) * ih; const cx = pad.l + i * bw + bw / 2; return html`<g key=${i}>
+      <rect x=${cx - bw * 0.28} y=${pad.t + ih - h} width=${bw * 0.56} height=${h} rx="4" style=${{ fill: i === items.length - 1 ? 'var(--cue)' : 'var(--line-strong)' }}/>
+      <text x=${cx} y=${pad.t + ih - h - 6} textAnchor="middle" className="axis v">${it.v}</text>
+      <text x=${cx} y=${height - 7} textAnchor="middle" className="axis">${it.label}</text></g>`; })}
+  </svg>`}</div>`;
+}
+function Kpi({ k, v, sub }) { return html`<div className="kpi"><span className="label">${k}</span><strong>${v}</strong>${sub && html`<span className="sub">${sub}</span>`}</div>`; }
+function Insights() {
+  const { s, act } = useApp();
+  const live = s.live.state === 'live';
+  const recent = s.history.slice(0, 7);
+  const sum = (k) => recent.reduce((a, h) => a + (h[k] || 0), 0);
+  const best = recent.reduce((b, h) => (!b || h.peak > b.peak ? h : b), null);
+  const series = s.stats.samples.map((x) => ({ t: x.t, v: x.v }));
+  return html`<div className="page insights-page">
+    <header className="page-head"><div><p className="label">Insights</p><h1>How your streams are doing</h1></div>${s.history.some((h) => h.sample) && html`<span className="chip">Includes sample streams</span>`}</header>
+    ${live && html`<section className="card"><div className="card-head"><h2>Right now</h2><span className=${'chip xs ' + (s.live.dest === 'test' ? 'cue' : 'tally')}><span className="dot pulse"/>${s.live.dest === 'test' ? 'Recording' : 'Live'} · <span className="mono">${timecode(s.live.t)}</span></span></div>
+      <div className="kpis k4"><${Kpi} k="Watching" v=${fmtNum(s.stats.viewers)}/><${Kpi} k="Peak" v=${fmtNum(s.stats.peak)}/><${Kpi} k="Messages" v=${fmtNum(s.stats.messages)}/><${Kpi} k="Likes" v=${fmtNum(s.stats.likes)}/></div>
+      ${series.length > 1 ? html`<${Chart} series=${series} label="Viewers"/>` : html`<p className="muted small">The viewer chart starts after a few seconds.</p>`}</section>`}
+    ${recent.length ? html`
+      <section className="kpis k4">
+        <${Kpi} k="Hours streamed" v=${(sum('seconds') / 3600).toFixed(1)} sub=${`Last ${recent.length} streams`}/>
+        <${Kpi} k="Average viewers" v=${fmtNum(Math.round(sum('avg') / recent.length))} sub="Per stream"/>
+        <${Kpi} k="Best peak" v=${fmtNum(best.peak)} sub=${best.title}/>
+        <${Kpi} k="Messages" v=${fmtNum(sum('messages'))} sub=${`${sum('members')} new members`}/>
+      </section>
+      <section className="card"><div className="card-head"><h2>Average viewers per stream</h2><span className="muted small">Oldest to newest</span></div>
+        <${Bars} items=${[...recent].reverse().map((h) => ({ label: fmtShort(h.date), v: h.avg }))}/></section>
+      <section className="card"><div className="card-head"><h2>Past streams</h2><span className="muted small">Select one for its recap</span></div>
+        <div className="table-wrap"><table className="streams"><thead><tr><th>Date</th><th>Title</th><th className="r">Length</th><th className="r">Peak</th><th className="r">Avg</th><th className="r">Messages</th><th>Viewers</th></tr></thead>
+          <tbody>${s.history.slice(0, 20).map((h) => html`<tr key=${h.id} onClick=${() => act.openRecap(h)} tabIndex="0" onKeyDown=${(e) => e.key === 'Enter' && act.openRecap(h)}>
+            <td>${fmtDate(h.date)}</td><td className="ttl">${h.title}${h.dest === 'test' ? ' (test)' : ''}</td><td className="r">${human(h.seconds)}</td><td className="r">${fmtNum(h.peak)}</td><td className="r">${fmtNum(h.avg)}</td><td className="r">${fmtNum(h.messages)}</td>
+            <td><${Spark} values=${h.curve || (h.samples || []).map((x) => x.v)} w=${80} h=${22}/></td></tr>`)}</tbody></table></div></section>`
+      : html`<section className="card"><div className="empty"><${Icon} n="stats" s=${28}/><strong>No streams yet</strong><span>After your first stream you'll see viewers over time, chat moments worth clipping, and your trivia champions.</span></div></section>`}
+  </div>`;
+}
+function RecapScreen() {
+  const { s, act } = useApp(); const r = s.recap;
+  const series = r.samples ? r.samples.map((x) => ({ t: x.t, v: x.v, c: x.c })) : (r.curve || []).map((v, i, arr) => ({ t: Math.round((i * r.seconds) / Math.max(1, arr.length - 1)), v, c: Math.round(v / 9 + ((i * 7) % 5)) }));
+  const moments = findMoments(series);
+  const [copied, setCopied] = useState('');
+  const copy = (t) => {
+    const txt = timecode(t);
+    const done = () => { setCopied(txt); setTimeout(() => setCopied(''), 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, done); else done();
+  };
+  const test = r.dest === 'test';
+  return html`<div className="screen"><div className="page">
+    <div><button className="btn ghost sm" onClick=${() => act.up(() => ({ screen: 'studio', mode: r.fresh ? 'control' : 'insights' }))}><${Icon} n="back" s=${16}/>Back to the studio</button></div>
+    <header className="recap-head"><p className="label">${r.fresh ? (test ? 'Recording stopped' : 'Stream ended') : 'Stream recap'} · ${fmtDate(r.date)}${r.sample ? ' · sample' : ''}</p>
+      <h1>${r.title}</h1><p className="recap-dur"><span className="mono">${timecode(r.seconds)}</span>${test ? 'test recording' : 'on air'}</p></header>
+    <section className="kpis k4">
+      <${Kpi} k="Peak viewers" v=${fmtNum(r.peak)}/><${Kpi} k="Average viewers" v=${fmtNum(r.avg)}/>
+      <${Kpi} k="Messages" v=${fmtNum(r.messages)} sub=${`${fmtNum(r.chatters)} people chatted`}/><${Kpi} k="Likes" v=${fmtNum(r.likes)} sub=${`${r.members} new member${r.members === 1 ? '' : 's'}`}/>
+    </section>
+    <section className="kpis k3"><${Kpi} k="Fan cards printed" v=${fmtNum(r.cards)}/><${Kpi} k="Trivia rounds" v=${fmtNum(r.rounds)}/><${Kpi} k="Trivia champion" v=${r.champion || '—'}/></section>
+    <section className="card"><div className="card-head"><h2>Viewers</h2>${series.length > 1 && html`<span className="muted small">Hover for exact numbers</span>`}</div>
+      ${series.length > 1 ? html`<${Chart} series=${series} label="Viewers"/>` : html`<p className="muted small">This stream was too short for a chart.</p>`}</section>
+    <div className="two">
+      <section className="card"><div className="card-head"><h2>Moments to clip</h2><span className="muted small">When chat was busiest</span></div>
+        ${moments.length ? html`<ol className="moments">${moments.map((m) => html`<li key=${m.t}><span className="mono">${timecode(m.t)}</span><span className="muted small">Chat hit ${Math.round(m.rate)} messages a minute</span>
+          <button className="btn sm ghost" onClick=${() => copy(m.t)}><${Icon} n="copy" s=${14}/>${copied === timecode(m.t) ? 'Copied' : 'Copy time'}</button></li>`)}</ol>` : html`<p className="muted small">Not enough chat to find highlights.</p>`}</section>
+      <section className="card"><div className="card-head"><h2>Top chatters</h2></div>
+        ${r.top && r.top.length ? html`<ol className="top-list">${r.top.map(([n, c], i) => html`<li key=${n}><span className="av" style=${{ '--hue': hash(n) % 360 }}>${initials(n)}</span><span className="who">${n}<${RoleBadge} role=${roleOf(n)}/></span><span className="mono small">${fmtNum(c)} msgs</span></li>`)}</ol>` : html`<p className="muted small">Nobody chatted this time.</p>`}</section>
+    </div>
+    <div className="recap-actions"><button className="btn primary" onClick=${() => act.up(() => ({ screen: 'studio', mode: 'edit' }))}>Back to the studio</button>
+      ${!test && html`<a className="btn" href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>`}</div>
+  </div></div>`;
+}
+
+/* ---------- sheets ---------- */
+function Sheet({ title, sub, children, foot, wide }) {
+  const { act } = useApp(); const ref = useRef();
+  useEffect(() => { const el = ref.current && ref.current.querySelector('.sheet-body input, .sheet-body select, .sheet-body button'); if (el) el.focus({ preventScroll: true }); }, []);
+  return html`<div className=${'sheet' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
+    <header className="sheet-head"><div><h2>${title}</h2>${sub && html`<p className="muted">${sub}</p>`}</div><button className="icon-btn" onClick=${act.closeSheet} aria-label="Close"><${Icon} n="x"/></button></header>
+    <div className="sheet-body">${children}</div>
+    ${foot && html`<footer className="sheet-foot">${foot}</footer>`}
+  </div>`;
+}
+function GoLiveSheet() {
+  const { s, act } = useApp();
+  const [o, setO] = useState(() => ({ dest: s.channel ? 'youtube' : 'test', title: s.lastTitle, privacy: 'public', open: s.programId, mic: 'default', quality: '720p', trivia: true, cards: true, rtmpUrl: '', key: '' }));
+  const set = (patch) => setO((p) => ({ ...p, ...patch }));
+  const [shown, setShown] = useState(0);
+  useEffect(() => { let i = 0; const t = setInterval(() => { i++; setShown(i); if (i >= 4) clearInterval(t); }, 340); return () => clearInterval(t); }, []);
+  const openScene = sceneById(s, o.open);
+  const e = ENGINES[s.engineWhere];
+  const checks = [
+    { st: 'ok', label: 'Engine ready', detail: `${e.name} · ${e.where} · 30 fps` },
+    o.dest === 'youtube' ? (s.channel ? { st: 'ok', label: 'YouTube connected', detail: s.channel.name } : { st: 'bad', label: 'YouTube isn\'t connected', detail: 'Connect it, or start with a test recording.', fix: html`<button className="btn sm" onClick=${act.connectYouTube}>Connect</button>` })
+      : o.dest === 'rtmp' ? (o.rtmpUrl && o.key ? { st: 'ok', label: 'Server and key', detail: o.rtmpUrl } : { st: 'bad', label: 'Server and key needed', detail: 'Paste the server URL and stream key your platform gives you.' })
+        : { st: 'ok', label: 'Test recording', detail: 'Saved privately. Nobody sees it.' },
+    o.mic === 'none' ? { st: 'warn', label: 'No microphone', detail: 'The stream will have no voice.' } : { st: 'ok', label: 'Microphone', detail: 'Signal detected', meter: true },
+    openScene.layers.length ? { st: 'ok', label: `Opens on “${openScene.name}”`, detail: `${openScene.layers.length} layers` } : { st: 'warn', label: `“${openScene.name}” is empty`, detail: 'Viewers will see a blank screen until you switch.' },
+  ];
+  const ready = shown >= checks.length;
+  const blocked = checks.some((c) => c.st === 'bad');
+  const go = o.dest === 'youtube' ? `Go live · ${o.privacy[0].toUpperCase() + o.privacy.slice(1)}` : o.dest === 'rtmp' ? 'Go live' : 'Start recording';
+  return html`<${Sheet} title="Go live" sub="Check the basics. You can change scenes and games while you're live." wide
+    foot=${html`<span className="hint">${o.dest === 'youtube' && o.privacy === 'public' ? 'Public: anyone can find it the moment it starts.' : o.dest === 'test' ? 'Records like a real stream, without going out.' : ''}</span>
+      <button className="btn ghost" onClick=${act.closeSheet}>Cancel</button>
+      <button className=${'btn ' + (o.dest === 'test' ? 'primary' : 'live')} disabled=${!ready || blocked || !o.title.trim()} onClick=${() => act.startLive({ ...o, title: o.title.trim() })}><span className="dot"/>${go}</button>`}>
+    <${Field} label="Where to"><${Seg} size="full" value=${o.dest} options=${[['youtube', 'YouTube', 'youtube'], ['rtmp', 'Custom RTMP', 'globe'], ['test', 'Test recording', 'rec']]} onChange=${(v) => set({ dest: v })} label="Where to stream"/><//>
+    <div className="grid2">
+      <${Field} label="Title"><input id="gl-title" value=${o.title} maxLength=${100} onChange=${(ev) => set({ title: ev.target.value })} aria-label="Stream title"/><//>
+      ${o.dest === 'youtube' ? html`<${Field} label="Who can watch"><select id="gl-privacy" value=${o.privacy} onChange=${(ev) => set({ privacy: ev.target.value })} aria-label="Who can watch"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select><//>`
+        : html`<${Field} label="Quality"><${Seg} size="full" value=${o.quality} options=${[['720p', '720p'], ['1080p', '1080p']]} onChange=${(v) => set({ quality: v })} label="Quality"/><//>`}
+    </div>
+    ${o.dest === 'rtmp' && html`<div className="grid2"><${Field} label="Server URL"><input id="gl-rtmp" value=${o.rtmpUrl} placeholder="rtmp://live.example.com/app" onChange=${(ev) => set({ rtmpUrl: ev.target.value })} aria-label="Server URL"/><//>
+      <${Field} label="Stream key" hint="Stays in the engine; never shown again."><input id="gl-key" type="password" autoComplete="off" value=${o.key} onChange=${(ev) => set({ key: ev.target.value })} aria-label="Stream key"/><//></div>`}
+    <div className="grid2">
+      <${Field} label="Open on"><select id="gl-open" value=${o.open} onChange=${(ev) => set({ open: ev.target.value })} aria-label="Opening scene">${s.scenes.map((sc) => html`<option key=${sc.id} value=${sc.id}>${sc.name}</option>`)}</select><//>
+      <${Field} label="Microphone"><select id="gl-mic" value=${o.mic} onChange=${(ev) => set({ mic: ev.target.value })} aria-label="Microphone"><option value="default">System default</option><option value="headset">Headset microphone</option><option value="none">No microphone</option></select><//>
+    </div>
+    <div className="opt-row"><span>Start trivia when the stream starts</span><${Switch} on=${o.trivia} onChange=${(v) => set({ trivia: v })} label="Start trivia"/></div>
+    <div className="opt-row"><span>Fan Cards machine on</span><${Switch} on=${o.cards} onChange=${(v) => set({ cards: v })} label="Fan Cards"/></div>
+    <ul className="checks" aria-label="Pre-flight checks">${checks.map((c, i) => { const done = i < shown; return html`<li key=${i}>
+      <span className=${'ck ' + (done ? c.st : '')}>${done ? html`<${Icon} n=${c.st === 'ok' ? 'check' : c.st === 'warn' ? 'warn' : 'x'} s=${13}/>` : html`<span className="spin" style=${{ width: 11, height: 11 }}/>`}</span>
+      <div><strong>${c.label}</strong><span className="muted">${done ? c.detail : 'Checking…'}</span></div>
+      ${done && c.fix ? c.fix : done && c.meter ? html`<${Meter} level=${0.6}/>` : html`<span/>`}</li>`; })}</ul>
+  <//>`;
+}
+function EndSheet() {
+  const { s, act } = useApp(); const test = s.live.dest === 'test';
+  return html`<${Sheet} title=${test ? 'Stop the recording?' : 'End the stream?'} sub=${test ? 'Your test recording is saved.' : 'Viewers see that the stream ended. YouTube keeps the replay.'}
+    foot=${html`<button className="btn ghost" onClick=${act.closeSheet}>${test ? 'Keep recording' : 'Keep streaming'}</button><button className="btn live" onClick=${act.endLive}>${test ? 'Stop recording' : 'End stream'}</button>`}>
+    <div className="kpis k3"><${Kpi} k="On air" v=${timecode(s.live.t)}/><${Kpi} k="Watching" v=${test ? '—' : fmtNum(s.stats.viewers)}/><${Kpi} k="Messages" v=${fmtNum(s.stats.messages)}/></div>
+  <//>`;
+}
+function EngineCards({ value, onPick, disabled }) {
+  return html`<div className="radio-cards" role="radiogroup" aria-label="Where your stream runs">${Object.entries(ENGINES).map(([id, e]) => html`
+    <button key=${id} type="button" role="radio" aria-checked=${value === id} className=${'rcard' + (value === id ? ' on' : '')} disabled=${disabled} onClick=${() => onPick(id)}>
+      ${id === 'cloud' && html`<span className="chip cue xs">Recommended</span>`}<${Icon} n=${e.icon} s=${22}/><strong>${e.name}</strong><span>${e.desc}</span></button>`)}</div>`;
+}
+function SettingsSheet() {
+  const { s, act } = useApp(); const [confirmReset, setConfirmReset] = useState(false); const live = s.live.state !== 'off';
+  return html`<${Sheet} title="Settings" wide>
+    <section className="set-sec"><h3>Where your stream runs</h3>
+      <p className="muted small">The engine draws your scenes, mixes the audio and sends the stream. This window only controls it, so closing it never stops your stream. Your phone works as a remote too.</p>
+      <${EngineCards} value=${s.engineWhere} disabled=${live} onPick=${(id) => id !== s.engineWhere && act.setEngine(id)}/>
+      ${live && html`<p className="muted small">End the stream to switch.</p>`}</section>
+    <section className="set-sec"><h3>YouTube</h3>${s.channel
+      ? html`<div className="acct"><span className="av lg">${initials(s.channel.name)}</span><div><strong>${s.channel.name}</strong><span className="muted small">${s.channel.handle} · ${s.channel.subs} subscribers · sample channel</span></div><button className="btn sm" disabled=${live} onClick=${act.disconnectYouTube}>Disconnect</button></div>`
+      : html`<div className="acct"><div><strong>Not connected</strong><span className="muted small">You can still make test recordings.</span></div><button className="btn sm primary" onClick=${act.connectYouTube}>Connect YouTube</button></div>`}</section>
+    <section className="set-sec"><h3>Prototype controls</h3><p className="muted small">These exist only in this prototype.</p>
+      <div className="opt-row"><span>Simulation speed</span><${Seg} size="sm" value=${s.speed} options=${[[1, '1×'], [10, '10×'], [60, '60×']]} onChange=${(v) => act.up(() => ({ speed: v }))} label="Simulation speed"/></div>
+      <div className="btn-row"><button className="btn sm" disabled=${live} onClick=${act.replayOnboarding}>Replay sign-up</button>
+        ${confirmReset ? html`<span className="confirm">Erase your scenes and stream history? <button className="btn sm live" onClick=${act.reset}>Erase</button><button className="btn sm ghost" onClick=${() => setConfirmReset(false)}>Cancel</button></span>`
+          : html`<button className="btn sm ghost" disabled=${live} onClick=${() => setConfirmReset(true)}>Reset prototype</button>`}</div></section>
+  <//>`;
+}
+const PLANS = [
+  { name: 'Starter', price: '$9', hours: '40 live hours a month', items: ['720p, 30 fps', 'Trivia and Fan Cards', 'Stats and stream recaps'] },
+  { name: 'Creator', price: '$19', hours: '150 live hours a month', items: ['1080p, 30 fps', 'Custom RTMP: TikTok, Kick, Twitch', 'Moments to clip'], pick: true },
+  { name: 'Studio', price: '$39', hours: '400 live hours a month', items: ['Two streams at once', 'Access for your mods', 'Choose the engine region'] },
+];
+function PlansSheet() {
+  const { act } = useApp();
+  return html`<${Sheet} title="Plans" sub="Example pricing for this prototype. Not final." wide
+    foot=${html`<span className="hint">Streaming from your own Steam Deck or PC doesn't count toward your hours on any plan.</span><button className="btn ghost" onClick=${act.closeSheet}>Close</button>`}>
+    <div className="plans">${PLANS.map((p) => html`<div key=${p.name} className=${'plan' + (p.pick ? ' pick' : '')}>
+      <div className="sub-head"><h3>${p.name}</h3>${p.pick && html`<span className="chip cue xs">Most picked</span>`}</div>
+      <p className="price">${p.price}<small> / month</small></p><p className="strong small">${p.hours}</p>
+      <ul>${p.items.map((it) => html`<li key=${it}><${Icon} n="check" s=${14}/>${it}</li>`)}</ul>
+      <button className=${'btn sm ' + (p.pick ? 'primary' : '')} onClick=${() => act.toast('Plans aren\'t connected in this prototype')}>Choose ${p.name}</button></div>`)}</div>
+  <//>`;
+}
+function ShortcutsSheet() {
+  const keys = [['Take the next scene (Control)', ['Space']], ['Cue a scene (Control) or edit it (Edit)', ['1', '–', '9']], ['Switch to Edit, Control or Insights', ['E', 'C', 'I']],
+    ['Nudge the selected layer', ['←', '↑', '→', '↓']], ['Nudge by 10 px', ['Shift', '+ arrows']], ['Delete the selected layer', ['Del']], ['Place without snapping', ['Alt', '+ drag']], ['Close or deselect', ['Esc']]];
+  return html`<${Sheet} title="Keyboard shortcuts"><ul className="keys">${keys.map(([t, ks]) => html`<li key=${t}><span>${t}</span><span>${ks.map((k) => html`<kbd key=${k}>${k}</kbd>`)}</span></li>`)}</ul><//>`;
+}
+function Sheets() {
+  const { s, act } = useApp();
+  if (!s.sheet) return null;
+  const C = { golive: GoLiveSheet, end: EndSheet, settings: SettingsSheet, plans: PlansSheet, shortcuts: ShortcutsSheet }[s.sheet];
+  return html`<div className="scrim" onPointerDown=${(e) => { if (e.target === e.currentTarget) act.closeSheet(); }}><${C}/></div>`;
+}
+function Toasts() {
+  const { s } = useApp();
+  return html`<div className="toasts" aria-live="polite">${s.toasts.map((t) => html`<div key=${t.id} className=${'toast ' + t.tone}>${t.tone === 'live' ? html`<span className="dot pulse"/>` : t.tone === 'ok' ? html`<${Icon} n="check" s=${15}/>` : null}${t.text}</div>`)}</div>`;
+}
+
+/* ---------- welcome + onboarding ---------- */
+function Welcome() {
+  const { act } = useApp();
+  const [mode, setMode] = useState('choose'); const [email, setEmail] = useState(''); const [busy, setBusy] = useState(false);
+  const demo = useDemoGame();
+  const scene = useMemo(() => sceneWatch(), []);
+  const start = () => { setBusy(true); setTimeout(() => { setBusy(false); act.up(() => ({ screen: 'onboarding', onboardStep: 0 })); }, 700); };
+  return html`<div className="screen welcome"><div className="wel-grid">
+    <section className="wel-copy">
+      <${Brand}/>
+      <h1>Go live in <span className="ratio">9:16</span>.</h1>
+      <p className="lede">Build vertical scenes, run chat games and read your numbers in one studio. vStream's engine does the streaming in the cloud, so your laptop stays cool and your phone works as the remote.</p>
+      ${mode === 'choose' ? html`<div className="auth">
+          <button className="btn lg light" onClick=${start} disabled=${busy}>${busy ? html`<span className="spin"/>` : html`<span className="g-mark">G</span>`}Continue with Google</button>
+          <button className="btn lg" onClick=${() => setMode('email')}>Continue with email</button></div>`
+        : html`<form className="auth" onSubmit=${(e) => { e.preventDefault(); start(); }}>
+          <${Field} label="Email"><input id="wel-email" type="email" required value=${email} onChange=${(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" autoFocus/><//>
+          <button className="btn lg primary" disabled=${busy}>${busy ? 'Sending…' : 'Send me a sign-in link'}</button>
+          <button type="button" className="btn ghost sm" onClick=${() => setMode('choose')}>Use Google instead</button></form>`}
+      <p className="fine">Prototype: no account is created and nothing is sent. <button className="link" onClick=${act.skipToStudio}>Skip to the studio</button></p>
+    </section>
+    <section className="wel-hero" aria-label="Example stream">
+      <${FitStage}>${(sw) => html`<div className="stage tally" style=${{ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 }}><${Canvas} scene=${scene} scale=${sw / W} game=${demo}/></div>`}<//>
+      <div className="float f1"><span className="av" style=${{ '--hue': 200 }}>SO</span><span><b>Sora</b><span className="role member">Member</span><br/>this episode goes hard</span></div>
+      <div className="float f2"><span className="av" style=${{ '--hue': 300 }}>LU</span><span><b>Luna</b><br/>card please!</span></div>
+      <div className="float f3"><span className="av" style=${{ '--hue': 120 }}>KA</span><span><b>Kai</b><br/>B</span></div>
+      <div className="hero-meta"><span className="chip tally xs"><span className="dot pulse"/>LIVE</span><span className="mono">01:12:44</span><span>184 watching · example</span></div>
+    </section>
+  </div></div>`;
+}
+function StepYouTube() {
+  const { s, act } = useApp(); const [busy, setBusy] = useState(false);
+  const connect = () => { setBusy(true); setTimeout(() => { act.connectYouTube(); setBusy(false); }, 1300); };
+  return html`<div className="onb-step">
+    <p className="label">Step 1 of 3</p><h1>Connect your YouTube channel</h1>
+    <p className="lede">vStream creates the live broadcast for you, reads chat for the games, and fetches your numbers. You can disconnect any time.</p>
+    <ul className="perm">${[['play', 'Create, start and end live broadcasts'], ['chat', 'Read live chat, so viewers can play trivia and get fan cards'], ['stats', 'Read viewer counts and likes for your stats']].map(([i, t]) => html`<li key=${t}><${Icon} n=${i} s=${18}/>${t}</li>`)}</ul>
+    ${s.channel ? html`<div className="connected"><span className="av lg">${initials(s.channel.name)}</span><div><strong>${s.channel.name}</strong><span className="muted small">${s.channel.handle} · ${s.channel.subs} subscribers</span></div><span className="chip next"><${Icon} n="check" s=${14}/>Connected</span></div>`
+      : html`<button className="btn lg yt" onClick=${connect} disabled=${busy}>${busy ? html`<span className="spin"/>Waiting for YouTube…` : html`<${Icon} n="youtube" s=${20}/>Connect YouTube`}</button>`}
+    <p className="fine">Prototype: this connects a sample channel. Nothing leaves the page.</p>
+  </div>`;
+}
+function StepTemplate() {
+  const { s, act } = useApp();
+  const previews = useMemo(() => Object.fromEntries(Object.entries(TEMPLATES).map(([k, t]) => [k, t.make()])), []);
+  const demo = useDemoGame();
+  return html`<div className="onb-step wide"><p className="label">Step 2 of 3</p><h1>Pick a starting layout</h1>
+    <p className="lede">Each layout is a set of scenes you can change later. Everything is 1080 × 1920.</p>
+    <div className="tpl-grid" role="radiogroup" aria-label="Starting layout">${Object.entries(TEMPLATES).map(([k, t]) => html`
+      <button key=${k} type="button" role="radio" aria-checked=${s.template === k} className=${'tpl' + (s.template === k ? ' on' : '')} onClick=${() => act.up(() => ({ template: k }))}>
+        <span className="tpl-stage"><${Thumb} scene=${previews[k][0]} w=${120} game=${demo}/></span>
+        <span className="tpl-text"><strong>${t.name}</strong><span>${t.desc}</span><span className="tpl-scenes">${previews[k].map((sc) => sc.name).join(' · ')}</span></span>
+        <span className="tpl-check"><${Icon} n="check" s=${15}/></span></button>`)}</div></div>`;
+}
+function StepEngine() {
+  const { s, act } = useApp();
+  return html`<div className="onb-step"><p className="label">Step 3 of 3</p><h1>Choose where your stream runs</h1>
+    <p className="lede">The engine draws your scenes and sends the stream, so this window is just the remote. Switch any time in Settings.</p>
+    <${EngineCards} value=${s.engineWhere} onPick=${(id) => act.up(() => ({ engineWhere: id }))}/>
+    <p className="fine">Free for 14 days. No card needed.</p></div>`;
+}
+function Onboarding() {
+  const { s, act } = useApp(); const step = s.onboardStep;
+  const steps = ['Connect YouTube', 'Pick a layout', 'Where it runs'];
+  const next = () => (step < 2 ? act.up((p) => ({ onboardStep: p.onboardStep + 1 })) : act.finishOnboarding());
+  const label = step === 2 ? 'Open the studio' : step === 0 && !s.channel ? 'Skip for now' : 'Continue';
+  return html`<div className="screen"><div className="onb">
+    <header className="onb-top"><${Brand}/>
+      <ol className="steps">${steps.map((t, i) => html`<li key=${t} className=${i < step ? 'done' : i === step ? 'cur' : ''}><span className="step-n">${i < step ? html`<${Icon} n="check" s=${12}/>` : i + 1}</span><span className="t">${t}</span></li>`)}</ol>
+      <button className="btn ghost sm" onClick=${act.skipToStudio}>Skip setup</button></header>
+    <main className="onb-body">${step === 0 ? html`<${StepYouTube}/>` : step === 1 ? html`<${StepTemplate}/>` : html`<${StepEngine}/>`}</main>
+    <footer className="onb-foot"><button className="btn ghost" onClick=${() => (step === 0 ? act.up(() => ({ screen: 'welcome' })) : act.up((p) => ({ onboardStep: p.onboardStep - 1 })))}><${Icon} n="back" s=${16}/>Back</button>
+      <button className=${'btn lg ' + (step === 0 && !s.channel ? '' : 'primary')} onClick=${next}>${label}<${Icon} n="chevron" s=${16}/></button></footer>
+  </div></div>`;
+}
+
+/* ---------- desktop + phone studios ---------- */
+function DesktopStudio() {
+  const { s } = useApp();
+  return html`<div className="app">
+    <${TopBar}/>
+    ${s.mode === 'insights' ? html`<main className="screen"><${Insights}/></main>` : html`<div className="studio">
+      <${ScenesRail}/>
+      <main className="center">${s.mode === 'edit' ? html`<${EditCenter}/>` : html`<${ControlCenter}/>`}<${AudioStrip}/></main>
+      <aside className="ctx" aria-label=${s.mode === 'edit' ? 'Layers and properties' : 'Chat and games'}>${s.mode === 'edit' ? html`<div className="ctx-inner"><${LayersPanel}/><${PropsPanel}/></div>` : html`<${ControlPanel}/>`}</aside>
+    </div>`}
+  </div>`;
+}
+const M_TABS = [['scenes', 'Scenes', 'scenes', 'control'], ['edit', 'Edit', 'edit', 'edit'], ['games', 'Games', 'games', 'control'], ['chat', 'Chat', 'chat', 'control'], ['stats', 'Stats', 'stats', 'insights']];
+function MobileStudio() {
+  const { s, act } = useApp();
+  const [tab, setTabRaw] = useLocal('vs-mtab', 'scenes');
+  const [game, setGame] = useLocal('vs-mgame', 'trivia');
+  const setTab = (t) => { setTabRaw(t); const m = M_TABS.find((x) => x[0] === t)[3]; if (m !== s.mode) act.setMode(m); };
+  useEffect(() => { const m = M_TABS.find((x) => x[0] === tab)[3]; if (m !== s.mode) act.up(() => ({ mode: m })); }, []);
+  const showStage = tab === 'scenes' || tab === 'edit' || tab === 'games';
+  const prog = sceneById(s, s.programId);
+  const edit = sceneById(s, s.editId);
+  let panel;
+  if (tab === 'scenes') panel = html`<div className="m-sec"><${StatsStrip} compact/>
+    <div className="sub-head"><span className="label">Scenes · tap to cue</span></div>
+    <div className="m-scenes">${s.scenes.map((sc) => { const on = sc.id === s.programId, nx = sc.id === s.nextId && !on; return html`
+      <button key=${sc.id} className=${'m-scene' + (on ? ' onair' : nx ? ' isnext' : '')} onClick=${() => act.cue(sc.id)} aria-pressed=${nx}><${Thumb} scene=${sc} w=${64}/><span>${sc.name}</span>
+        ${on ? html`<span className="chip tally xs">On air</span>` : nx ? html`<span className="chip next xs">Next</span>` : html`<span className="chip xs">Cue</span>`}</button>`; })}
+      <button className="m-scene" onClick=${act.addScene}><span className="thumb" style=${{ width: 64, height: 114, display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}><${Icon} n="plus" s=${22}/></span><span>New scene</span></button></div>
+    <div className="m-take"><${TransitionPicker}/><button className="btn primary take" onClick=${act.take} disabled=${s.nextId === s.programId}>Take “${sceneById(s, s.nextId).name}”</button></div></div>`;
+  else if (tab === 'edit') panel = html`<div className="m-sec" style=${{ paddingBottom: 0 }}><${Field} label="Scene to edit"><select id="m-edit-scene" value=${s.editId} onChange=${(e) => act.editScene(e.target.value)} aria-label="Scene to edit">${s.scenes.map((sc) => html`<option key=${sc.id} value=${sc.id}>${sc.name}${sc.id === s.programId ? ' (on air)' : ''}</option>`)}</select><//>
+      <button className=${'chip toggle'} aria-pressed=${s.safe} onClick=${act.toggleSafe} style=${{ alignSelf: 'flex-start' }}><${Icon} n="safe" s=${14}/>Shorts safe zones</button></div><${LayersPanel}/><${PropsPanel}/><${AudioStrip}/>`;
+  else if (tab === 'games') panel = html`<div className="m-games-seg"><${Seg} size="full" value=${game} options=${[['trivia', 'Trivia', 'trivia'], ['cards', 'Fan Cards', 'cards']]} onChange=${setGame} label="Game"/></div>${game === 'trivia' ? html`<${TriviaPanel}/>` : html`<${CardsPanel}/>`}`;
+  else if (tab === 'chat') panel = html`<${ChatPanel}/>`;
+  else panel = html`<${Insights}/>`;
+  return html`<div className="m-app">
+    <header className="m-top"><span className="brand"><span className="mark"/></span><${EngineChip}/><span className="spacer"/><${LiveControl}/><${AccountButton}/></header>
+    <div className="m-body">
+      ${showStage ? html`<div className="m-stage"><${FitStage}>${(sw) => (tab === 'edit' ? html`<${EditStage} scene=${edit} sw=${sw} onAir=${edit.id === s.programId}/>` : html`<${ProgramStage} sw=${sw}/>`)}<//></div>`
+        : html`<button className="mini-air" onClick=${() => setTab('scenes')}><${Thumb} scene=${prog} w=${30}/><span><span className="chip tally xs" style=${{ alignSelf: 'flex-start' }}><span className="dot"/>On air</span><strong className="small">${prog.name}</strong></span><${Icon} n="chevron" s=${18}/></button>`}
+      <div className="m-panel">${panel}</div>
+    </div>
+    <nav className="m-nav" aria-label="Studio">${M_TABS.map(([id, label, icon]) => html`<button key=${id} aria-current=${tab === id ? 'page' : undefined} onClick=${() => setTab(id)}><${Icon} n=${icon} s=${21}/>${label}
+      ${id === 'chat' && s.live.state === 'live' && s.chat.length > 0 && tab !== 'chat' && html`<span className="badge">${s.chat.length > 99 ? '99+' : s.chat.length}</span>`}</button>`)}</nav>
+  </div>`;
+}
+
+/* ---------- app ---------- */
+function App() {
+  const [s, setS] = useState(initialState);
+  const sRef = useRef(s); sRef.current = s;
+  const act = useMemo(() => makeActions(setS, sRef), []);
+  const mobile = useMedia('(max-width: 819px)');
+  useEffect(() => {
+    const go = () => { const h = location.hash.slice(1); if (h === 'studio') act.skipToStudio(); else if (h === 'welcome') act.replayOnboarding(); };
+    go(); window.addEventListener('hashchange', go); return () => window.removeEventListener('hashchange', go);
+  }, []);
+  useEffect(() => {
+    if (!s.booting) return undefined;
+    const t = setTimeout(() => { act.up(() => ({ booting: false })); act.toast(`Engine ready · ${ENGINES[sRef.current.engineWhere].short} · 30 fps`, 'ok'); }, 1500);
+    return () => clearTimeout(t);
+  }, [s.booting, s.engineWhere]);
+  useEffect(() => { const id = setInterval(() => setS(tick), 1000 / s.speed); return () => clearInterval(id); }, [s.speed]);
+  useEffect(() => {
+    const t = setTimeout(() => store.set(KEY, { onboarded: s.onboarded, channel: s.channel, engineWhere: s.engineWhere, scenes: s.scenes, history: s.history, transition: s.transition }), 400);
+    return () => clearTimeout(t);
+  }, [s.onboarded, s.channel, s.engineWhere, s.scenes, s.history, s.transition]);
+  useKeyboard(sRef, act);
+  let screen;
+  if (s.screen === 'welcome') screen = html`<${Welcome}/>`;
+  else if (s.screen === 'onboarding') screen = html`<${Onboarding}/>`;
+  else if (s.screen === 'recap' && s.recap) screen = html`<${RecapScreen}/>`;
+  else screen = mobile ? html`<${MobileStudio}/>` : html`<${DesktopStudio}/>`;
+  return html`<${Ctx.Provider} value=${{ s, act, mobile }}>${screen}<${Sheets}/><${Toasts}/><//>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+</script>
