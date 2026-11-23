@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { VersionBadge } from './components/VersionBadge';
 import { AudioMixer } from './components/AudioMixer';
 import { GamesPanel } from './components/GamesPanel';
 import { Inspector } from './components/Inspector';
@@ -46,11 +47,12 @@ function useKeyboard() {
 function TopBar({ stats, onStats }: { stats: boolean; onStats: () => void }) {
   const project = useStore((s) => s.project);
   const out = useOutputStatus();
-  const onAir = out.state === 'live' && out.destination === 'rtmp';
+  const onAir = out.state === 'live' && out.destination !== 'file';
   const recording = out.state === 'live' && out.destination === 'file';
   return (
     <header className="topbar">
       <div className="brand"><span className="logo">▮</span> vStream</div>
+      <VersionBadge />
       <div className="top-controls">
         <label className="check">
           <input type="checkbox" checked={project.studioMode} onChange={(e) => actions.setStudioMode(e.target.checked)} /> Studio mode

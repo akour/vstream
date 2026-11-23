@@ -10,6 +10,7 @@ import { createIngest } from './ingest.mjs';
 import { createPluginHost } from './plugins.mjs';
 import { mountGames } from './games/routes.mjs';
 import { MEDIA_DIR, createMediaHost } from './media.mjs';
+import { versionStatus } from './version.mjs';
 
 const DEV = process.argv.includes('--dev');
 const HOST = '127.0.0.1'; // local only: never exposed to the network
@@ -58,6 +59,7 @@ app.put('/api/project', express.json({ limit: '5mb' }), wrap(async (req, res) =>
   res.json({ ok: true });
 }));
 
+app.get('/api/version', (_req, res) => res.json(versionStatus()));
 app.get('/api/settings', wrap(async (_req, res) => res.json(publicSettings(await loadSettings()))));
 app.put('/api/settings', express.json(), wrap(async (req, res) => res.json(publicSettings(await updateSettings(req.body || {})))));
 
