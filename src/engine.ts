@@ -1,14 +1,18 @@
 import { updateAudioRouting } from './audio';
+import { activeHighlight, drawHighlight } from './highlight';
 import { isControl, isEngine } from './mode';
 import { remoteFrame, remoteVersion } from './remote';
 import { drawScene, renderFrame } from './renderer';
-import { actions, editingSceneId, findScene, getState } from './store';
+import { actions, findScene, getState } from './store';
+import { thumbCanvases } from './thumbs';
 import { CANVAS_H, CANVAS_W, FPS } from './types';
 
 /**
  * One render loop draws every canvas:
  *  - the full-resolution program canvas (what goes to the stream; no placeholders)
- *  - any number of on-screen views (editor/preview, program monitor)
+ *  - any number of on-screen views: the program monitor, and the "target"
+ *    scene beside it (the scene being edited, or the next scene in Control mode)
+ *  - small thumbnails of every scene for the scenes list (every 1.5 s)
  *
  * In the studio window while the engine runs on the backend ('control' mode),
  * nothing is drawn here: the views show the engine's preview pictures.
@@ -33,7 +37,7 @@ export function onProgramFrame(fn: () => void) {
   };
 }
 
-type ViewKind = 'edit' | 'program';
+type ViewKind = 'target' | 'program';
 const views = new Map<HTMLCanvasElement, ViewKind>();
 
 /** Registers an on-screen canvas; returns an unregister function. */
@@ -76,7 +80,7 @@ export function setEngineIdle(idle: boolean) { engineIdle = idle; }
 let drawnRemote = -1;
 const drawnSize = new Map<HTMLCanvasElement, string>();
 /** Control mode: show the engine's pictures (only redrawn when a new one arrived or the view resized). */
-function drawRemoteViews(editingLive: boolean) {
+function drawRemoteViews(targetIsLive: boolean) {
   const v = remoteVersion();
   for (const [canvas, kind] of views) {
     if (!canvas.isConnected || canvas.clientWidth === 0) continue;
@@ -84,7 +88,7 @@ function drawRemoteViews(editingLive: boolean) {
     const size = `${canvas.width}x${canvas.height}`;
     if (v === drawnRemote && drawnSize.get(canvas) === size) continue;
     drawnSize.set(canvas, size);
-    const img = remoteFrame(kind === 'program' || editingLive ? 'program' : 'edit');
+    const img = remoteFrame(kind === 'program' || targetIsLive ? 'program' : 'edit');
     const ctx = canvas.getContext('2d', { alpha: false })!;
     ctx.fillStyle = '#0b0d14';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -112,7 +116,7 @@ function tick() {
   }
   const live = findScene(project, project.liveSceneId);
   if (isControl()) {
-    drawRemoteViews(!transition && editingSceneId(project) === live.id);
+    drawRemoteViews(!transition && getState().targetSceneId === live.id);
     return;
   }
   if (isEngine() && engineIdle && !transition) {
@@ -124,10 +128,12 @@ function tick() {
     : { scene: live };
 
   renderFrame(programCtx, { ...programOpts, placeholders: false });
+  const hl = activeHighlight();
+  if (hl) drawHighlight(programCtx, hl);
   frameListeners.forEach((fn) => fn());
   updateAudioRouting(now);
 
-  const editScene = findScene(project, editingSceneId(project));
+  const editScene = findScene(project, getState().targetSceneId);
   for (const [canvas, kind] of views) {
     if (!canvas.isConnected || canvas.clientWidth === 0) continue;
     const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -150,7 +156,22 @@ function tick() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
+
+  // Scene thumbnails (window mode; the engine sends them in control mode).
+  if (!isEngine() && ++thumbTick % (FPS * 1.5) === 0) {
+    for (const [canvas, id] of thumbCanvases()) {
+      if (!canvas.isConnected || canvas.clientWidth === 0) continue;
+      const scene = project.scenes.find((sc) => sc.id === id);
+      if (!scene) continue;
+      const scale = sizeView(canvas);
+      const ctx = canvas.getContext('2d', { alpha: false })!;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      renderFrame(ctx, { scene, placeholders: false });
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
 }
+let thumbTick = FPS * 1.5 - 5; // first thumbnails right after start
 
 const workerSrc = `let t; onmessage = (e) => { clearInterval(t); t = setInterval(() => postMessage(0), e.data); };`;
 const clock = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));

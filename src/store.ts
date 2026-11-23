@@ -5,12 +5,29 @@ import {
   type ActiveTransition, type Layer, type LayerPatch, type LayerType, type Project, type Scene,
 } from './types';
 
+export type Mode = 'edit' | 'control' | 'insights';
+
 export interface State {
   project: Project;
   loaded: boolean;
   selectedLayerId: string | null;
   transition: ActiveTransition | null;
+  /** Studio window: Edit (build scenes), Control (run the show), Insights (numbers). */
+  mode: Mode;
+  /** The scene open in Edit mode (not necessarily the one on air). */
+  editSceneId: string;
+  /**
+   * The scene shown next to the program: the edited scene in Edit mode, the
+   * "Next" scene in Control mode. The engine draws it for the window and keeps
+   * its plugin pages awake. (In the engine this comes from the window.)
+   */
+  targetSceneId: string;
 }
+
+const MODE_KEY = 'vss.mode';
+const savedMode = (): Mode => {
+  try { const m = localStorage.getItem(MODE_KEY); return m === 'control' || m === 'insights' ? m : 'edit'; } catch { return 'edit'; }
+};
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 const NAMES: Record<LayerType, string> = { camera: 'Camera', screen: 'Screen', image: 'Image', text: 'Text', plugin: 'Plugin', media: 'Media', game: 'Fan Cards' };
@@ -31,7 +48,20 @@ function defaultProject(): Project {
   };
 }
 
-let state: State = { project: defaultProject(), loaded: false, selectedLayerId: null, transition: null };
+const first = defaultProject();
+let state: State = { project: first, loaded: false, selectedLayerId: null, transition: null, mode: 'edit', editSceneId: first.liveSceneId, targetSceneId: first.liveSceneId };
+
+/** Keeps editSceneId pointing at a real scene and targetSceneId in line with the mode. */
+function normalize(s: State): State {
+  const has = (id: string) => s.project.scenes.some((sc) => sc.id === id);
+  let next = s;
+  if (!has(next.editSceneId)) next = { ...next, editSceneId: next.project.liveSceneId };
+  if (!isEngine()) {
+    const target = next.mode === 'control' ? next.project.previewSceneId : next.editSceneId;
+    if (target !== next.targetSceneId) next = { ...next, targetSceneId: target };
+  }
+  return next;
+}
 const listeners = new Set<() => void>();
 
 export const getState = () => state;
@@ -39,6 +69,7 @@ export function setState(fn: (s: State) => State) {
   const prev = state;
   state = fn(state);
   if (state === prev) return;
+  state = normalize(state);
   if (state.loaded && state.project !== prev.project) scheduleSave();
   listeners.forEach((l) => l());
 }
@@ -67,14 +98,16 @@ function scheduleSave() {
 export async function loadProject() {
   try {
     const saved = (await (await fetch('/api/project')).json()) as Project | null;
-    setState((s) => ({ ...s, project: saved?.scenes?.length ? saved : s.project, loaded: true }));
+    setState((s) => {
+      const project = saved?.scenes?.length ? saved : s.project;
+      return { ...s, project, loaded: true, mode: isEngine() ? s.mode : savedMode(), editSceneId: project.liveSceneId };
+    });
   } catch {
     setState((s) => ({ ...s, loaded: true }));
   }
 }
 
 // ---- selectors ----
-export const editingSceneId = (p: Project) => (p.studioMode ? p.previewSceneId : p.liveSceneId);
 export const findScene = (p: Project, id: string) => p.scenes.find((s) => s.id === id) ?? p.scenes[0];
 
 // ---- layer factory ----
@@ -113,10 +146,38 @@ function updateScene(sceneId: string, fn: (sc: Scene) => Scene) {
 }
 
 export const actions = {
+  setMode(mode: Mode) {
+    try { localStorage.setItem(MODE_KEY, mode); } catch { /* per-window convenience */ }
+    setState((s) => ({ ...s, mode, selectedLayerId: null }));
+  },
+  /** Edit mode: open a scene on the stage. */
+  editScene(id: string) {
+    setState((s) => ({ ...s, editSceneId: id, selectedLayerId: null }));
+  },
+  /** Control mode: make a scene the next one (Take puts it on air). */
+  cue(id: string) {
+    updateProject((p) => ({ ...p, previewSceneId: id }));
+  },
+  /** Puts the next scene on air with the chosen transition; the scene that was on air becomes next. */
+  take() {
+    const { liveSceneId, previewSceneId } = state.project;
+    if (previewSceneId === liveSceneId || state.transition) return;
+    actions.transitionTo(previewSceneId);
+    updateProject((p) => ({ ...p, previewSceneId: liveSceneId }));
+  },
+  /** Puts any scene on air right away (from Edit mode or a double-click). */
+  putOnAir(id: string) {
+    const { liveSceneId } = state.project;
+    if (id === liveSceneId) return;
+    if (state.transition) actions.finishTransition();
+    actions.transitionTo(id);
+    updateProject((p) => ({ ...p, previewSceneId: p.previewSceneId === id ? liveSceneId : p.previewSceneId }));
+  },
   addScene() {
     const sc: Scene = { id: uid(), name: `Scene ${state.project.scenes.length + 1}`, layers: [] };
     updateProject((p) => ({ ...p, scenes: [...p.scenes, sc] }));
-    actions.selectScene(sc.id);
+    setState((s) => ({ ...s, editSceneId: sc.id, selectedLayerId: null }));
+    return sc;
   },
   duplicateScene(id: string) {
     const src = findScene(state.project, id);
@@ -127,6 +188,7 @@ export const actions = {
       scenes.splice(i + 1, 0, copy);
       return { ...p, scenes };
     });
+    return copy;
   },
   renameScene(id: string, name: string) {
     updateScene(id, (sc) => ({ ...sc, name }));
@@ -136,7 +198,8 @@ export const actions = {
     if (p.scenes.length <= 1 || id === p.liveSceneId) return;
     updateProject((p) => {
       const scenes = p.scenes.filter((s) => s.id !== id);
-      return { ...p, scenes, previewSceneId: p.previewSceneId === id ? p.liveSceneId : p.previewSceneId };
+      const fallback = scenes.find((s) => s.id !== p.liveSceneId) ?? scenes[0];
+      return { ...p, scenes, previewSceneId: p.previewSceneId === id ? fallback.id : p.previewSceneId };
     });
   },
   moveScene(id: string, dir: -1 | 1) {
@@ -148,15 +211,6 @@ export const actions = {
       [scenes[i], scenes[j]] = [scenes[j], scenes[i]];
       return { ...p, scenes };
     });
-  },
-  /** Studio mode: load into preview. Otherwise: transition straight to live. */
-  selectScene(id: string) {
-    setState((s) => ({ ...s, selectedLayerId: null }));
-    if (state.project.studioMode) updateProject((p) => ({ ...p, previewSceneId: id }));
-    else actions.transitionTo(id);
-  },
-  setStudioMode(on: boolean) {
-    updateProject((p) => ({ ...p, studioMode: on, previewSceneId: p.liveSceneId }));
   },
   setTransition(kind: Project['transition']['kind'], durationMs?: number) {
     updateProject((p) => ({ ...p, transition: { kind, durationMs: durationMs ?? p.transition.durationMs } }));
@@ -178,13 +232,9 @@ export const actions = {
     if (!t) return;
     setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId } }));
   },
-  goLive() {
-    actions.transitionTo(state.project.previewSceneId);
-  },
-
-  addLayer(type: LayerType, patch?: LayerPatch) {
+  addLayer(type: LayerType, patch?: LayerPatch, sceneId = state.editSceneId) {
     const layer = { ...makeLayer(type), ...patch } as Layer;
-    updateScene(editingSceneId(state.project), (sc) => ({ ...sc, layers: [...sc.layers, layer] }));
+    updateScene(sceneId, (sc) => ({ ...sc, layers: [...sc.layers, layer] }));
     setState((s) => ({ ...s, selectedLayerId: layer.id }));
     return layer;
   },
@@ -200,12 +250,12 @@ export const actions = {
     }));
   },
   removeLayer(id: string) {
-    updateScene(editingSceneId(state.project), (sc) => ({ ...sc, layers: sc.layers.filter((l) => l.id !== id) }));
+    updateProject((p) => ({ ...p, scenes: p.scenes.map((sc) => (sc.layers.some((l) => l.id === id) ? { ...sc, layers: sc.layers.filter((l) => l.id !== id) } : sc)) }));
     setState((s) => ({ ...s, selectedLayerId: s.selectedLayerId === id ? null : s.selectedLayerId }));
   },
   /** dir +1 = toward the top of the stack (drawn later). */
   moveLayer(id: string, dir: -1 | 1) {
-    updateScene(editingSceneId(state.project), (sc) => {
+    updateScene(state.editSceneId, (sc) => {
       const i = sc.layers.findIndex((l) => l.id === id);
       const j = i + dir;
       if (i < 0 || j < 0 || j >= sc.layers.length) return sc;

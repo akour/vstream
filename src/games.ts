@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { onCardsState, type CardsState } from './cards';
+import { setHighlight } from './highlight';
 
 /** Live game state + chat feed from the backend (/ws/events?role=studio). */
 
@@ -79,7 +80,7 @@ export interface StatsState {
   sampleMs: number;
   quotaPaused: boolean;
 }
-export interface ChatMsg { id: string; author: string; text: string; at: number; source: string }
+export interface ChatMsg { id: string; author: string; authorId?: string; photo?: string; role?: '' | 'host' | 'mod' | 'member'; text: string; at: number; source: string }
 
 let trivia: TriviaState | null = null;
 let cards: CardsState | null = null;
@@ -120,6 +121,8 @@ function connect() {
       stats = msg.state;
     } else if (msg.type === 'youtube') {
       youtube = msg.status;
+    } else if (msg.type === 'highlight') {
+      setHighlight(msg.h);
     } else if (msg.type === 'chat') {
       chat = [...chat.slice(-49), msg.msg];
     }

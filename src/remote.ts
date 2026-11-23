@@ -1,4 +1,5 @@
-import { TAG_EDIT, TAG_PROGRAM, onControl, onControlBinary } from './control';
+import { TAG_EDIT, TAG_PROGRAM, TAG_THUMB, onControl, onControlBinary } from './control';
+import { onRemoteThumb } from './thumbs';
 import type { MediaStatus } from './mediaSources';
 import type { PluginStatus } from './plugins';
 
@@ -31,6 +32,12 @@ export function startRemote() {
   started = true;
   const pending: Record<number, number> = {};
   onControlBinary((tag, data) => {
+    if (tag === TAG_THUMB) {
+      const n = data[0];
+      const id = new TextDecoder().decode(data.subarray(1, 1 + n));
+      createImageBitmap(new Blob([data.slice(1 + n)], { type: 'image/jpeg' })).then((bmp) => onRemoteThumb(id, bmp)).catch(() => {});
+      return;
+    }
     if (tag !== TAG_PROGRAM && tag !== TAG_EDIT) return;
     const seq = (pending[tag] = (pending[tag] ?? 0) + 1);
     createImageBitmap(new Blob([data.slice()], { type: 'image/jpeg' }))

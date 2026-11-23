@@ -1,0 +1,290 @@
+import { useEffect, useState } from 'react';
+import { useEngineInfo } from '../control';
+import { renderPerf } from '../engine';
+import { gameApi, useCards, useStats, useTrivia, useYoutube, type YoutubeStatus } from '../games';
+import { listDevices } from '../media';
+import { isControl } from '../mode';
+import { BUSY_STATES, outputPerf, startOutput, stopOutput, useOutputStatus } from '../output';
+import { actions, useStore } from '../store';
+import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useNow, useSheet } from './kit';
+import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
+
+/* ---------- YouTube account ---------- */
+export function YoutubeAccount({ busy }: { busy: boolean }) {
+  const yt = useYoutube();
+  const [creds, setCreds] = useState('');
+  const [err, setErr] = useState('');
+  const [confirmOff, setConfirmOff] = useState(false);
+  const call = (p: Promise<unknown>) => p.then(() => setErr('')).catch((e) => setErr(e.message));
+  if (!yt) return <p className="muted small">Connecting…</p>;
+  if (!yt.configured) {
+    return (
+      <div className="form">
+        <p className="muted small">One sign-in covers going live and reading chat for the games. First, vStream needs a Google “Desktop app” OAuth client.</p>
+        {yt.deckCredentialsAvailable && <button className="btn sm" onClick={() => call(gameApi('youtube/import-deck'))}>Use Deck Studio's Google credentials</button>}
+        <Field label="OAuth client JSON" hint="From Google Cloud → APIs & Services → Credentials → Desktop app → Download JSON" error={err}>
+          <textarea rows={2} value={creds} onChange={(e) => setCreds(e.target.value)} placeholder='{"installed": {"client_id": …}}' aria-label="OAuth client JSON" spellCheck={false} />
+        </Field>
+        {creds.trim() && <button className="btn sm primary" onClick={() => call(gameApi('youtube/credentials', 'PUT', { credentialDocument: creds }).then(() => setCreds('')))}>Save credentials</button>}
+      </div>
+    );
+  }
+  if (!yt.connected || yt.needsReauth) {
+    return (
+      <div className="acct">
+        <div><strong>{yt.needsReauth ? 'Sign in again to allow streaming' : 'Not signed in'}</strong><span className="muted small">Opens Google's sign-in in a new tab.</span></div>
+        <button className="btn sm primary yt" onClick={() => window.open('/api/youtube/connect', '_blank')}><Icon n="youtube" s={16} />Sign in with Google</button>
+        {err && <p className="field-err">{err}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="acct">
+      <span className="av lg yt-av"><Icon n="youtube" s={20} /></span>
+      <div><strong>{yt.channelTitle || 'YouTube connected'}</strong><span className="muted small">Going live and chat games use this channel.</span></div>
+      {confirmOff
+        ? <span className="confirm">Disconnect? <button className="btn sm live" onClick={() => { setConfirmOff(false); call(gameApi('youtube/disconnect')); }}>Yes</button><button className="btn sm ghost" onClick={() => setConfirmOff(false)}>No</button></span>
+        : <button className="btn sm" disabled={busy} onClick={() => setConfirmOff(true)}>Disconnect</button>}
+      {err && <p className="field-err">{err}</p>}
+    </div>
+  );
+}
+
+const PHASE: Record<YoutubeStatus['broadcast']['phase'], string> = {
+  idle: '', 'waiting-feed': 'Waiting for YouTube to receive the picture…', creating: 'Creating the broadcast and going live…',
+  live: 'Live on YouTube', ending: 'Ending the broadcast…', ended: 'Broadcast ended', error: 'YouTube problem',
+};
+export function BroadcastStatus() {
+  const b = useYoutube()?.broadcast;
+  if (!b || b.phase === 'idle') return null;
+  return (
+    <div className={`note${b.phase === 'error' ? ' warn' : ''}`}>
+      <Icon n={b.phase === 'error' ? 'warn' : 'youtube'} s={16} />
+      <div>{PHASE[b.phase]}{b.title && b.phase !== 'error' && ` · ${b.title}`}
+        {b.watchUrl && (b.phase === 'live' || b.phase === 'ended') && <> · <a className="link" href={b.watchUrl} target="_blank" rel="noreferrer">Open on YouTube</a></>}
+        {b.error && <div className="field-err">{b.error}</div>}</div>
+    </div>
+  );
+}
+
+/* ---------- go live ---------- */
+type Check = { st: 'ok' | 'warn' | 'bad'; label: string; detail: string };
+
+function GoLiveSheet() {
+  const s = useSettings();
+  const yt = useYoutube();
+  const engine = useEngineInfo();
+  const scenes = useStore((st) => st.project.scenes);
+  const liveId = useStore((st) => st.project.liveSceneId);
+  const trivia = useTrivia();
+  const cards = useCards();
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
+  const [mic, setMic] = useState(micChoice());
+  const [open, setOpen] = useState(liveId);
+  const [startTrivia, setStartTrivia] = useState(() => local('vss.goTrivia', false));
+  const [machine, setMachine] = useState(() => cards?.running ?? true);
+  const [key, setKey] = useState('');
+  const [err, setErr] = useState('');
+  const [starting, setStarting] = useState(false);
+  useEffect(() => { listDevices('audioinput').then(setMics).catch(() => {}); }, []);
+  if (!s) return <Sheet title="Go live"><div className="empty sm"><span className="spin" />Loading your settings…</div></Sheet>;
+  const save = (patch: Partial<Settings> & { streamKey?: string }) => saveSettings(patch).then(setErr);
+  const dest = s.destination;
+  const ytReady = !!yt?.connected && !yt.needsReauth;
+  const openScene = scenes.find((sc) => sc.id === open) ?? scenes[0];
+  const micName = mic === 'none' ? '' : mic ? mics.find((d) => d.deviceId === mic)?.label || 'Selected microphone' : 'System default';
+  const checks: Check[] = [
+    isControl()
+      ? engine.state === 'running' ? { st: 'ok', label: 'Engine ready', detail: 'Draws and sends the stream; this window only controls it' } : { st: 'bad', label: 'The engine is not running', detail: engine.error || 'It starts by itself; give it a moment.' }
+      : { st: 'ok', label: 'This window makes the stream', detail: 'Keep it open while you stream' },
+    dest === 'youtube' ? (ytReady ? { st: 'ok', label: 'YouTube connected', detail: yt?.channelTitle || 'Signed in' } : { st: 'bad', label: "YouTube isn't connected", detail: 'Sign in below, or start with a test recording.' })
+      : dest === 'rtmp' ? (s.hasStreamKey && s.rtmpUrl ? { st: 'ok', label: 'Server and key saved', detail: s.rtmpUrl } : { st: 'bad', label: 'Server and stream key needed', detail: 'Paste what your platform gives you.' })
+        : { st: 'ok', label: 'Test recording', detail: 'Saved on this machine; nobody sees it' },
+    mic === 'none' ? { st: 'warn', label: 'No microphone', detail: 'The stream will have no voice.' } : { st: 'ok', label: 'Microphone', detail: micName },
+    openScene.layers.length ? { st: 'ok', label: `Opens on “${openScene.name}”`, detail: `${openScene.layers.length} layer${openScene.layers.length === 1 ? '' : 's'}` } : { st: 'warn', label: `“${openScene.name}” is empty`, detail: 'Viewers see a blank screen until you switch.' },
+  ];
+  const blocked = checks.some((c) => c.st === 'bad');
+  const go = async () => {
+    setStarting(true);
+    setMicChoice(mic);
+    setLocal('vss.goTrivia', startTrivia);
+    if (open !== liveId) actions.putOnAir(open);
+    if (cards && machine !== cards.running) gameApi(`games/cards/${machine ? 'start' : 'stop'}`).catch(() => {});
+    if (startTrivia && trivia && ['idle', 'finished'].includes(trivia.phase)) gameApi('games/trivia/start').catch(() => {});
+    actions.setMode('control');
+    closeSheet();
+    await startOutput({ micDeviceId: micDeviceId(), quality: s.quality });
+  };
+  const label = dest === 'youtube' ? `Go live · ${s.youtubePrivacy[0].toUpperCase()}${s.youtubePrivacy.slice(1)}` : dest === 'rtmp' ? 'Go live' : 'Start test recording';
+  return (
+    <Sheet title="Go live" sub="Check the basics. You can switch scenes and run the games while you're live." wide
+      foot={<>
+        <span className="hint">{dest === 'youtube' && s.youtubePrivacy === 'public' ? 'Public: anyone can find it the moment it starts.' : dest === 'file' ? 'Records exactly like a real stream, without going out.' : ''}</span>
+        <button className="btn ghost" onClick={closeSheet}>Cancel</button>
+        <button className={`btn ${dest === 'file' ? 'primary' : 'live'}`} disabled={blocked || starting} onClick={go}><span className="dot" />{label}</button>
+      </>}>
+      <Field label="Where to">
+        <Seg size="full" value={dest} label="Where to stream" onChange={(v) => save({ destination: v })} options={[['youtube', 'YouTube', 'youtube'], ['rtmp', 'Custom RTMP', 'globe'], ['file', 'Test recording', 'rec']]} />
+      </Field>
+      {dest === 'youtube' && (ytReady ? (
+        <div className="grid2">
+          <Field label="Title"><input defaultValue={s.youtubeTitle} key={s.youtubeTitle} maxLength={100} aria-label="Stream title" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== s.youtubeTitle && save({ youtubeTitle: e.target.value.trim() })} /></Field>
+          <Field label="Who can watch">
+            <select value={s.youtubePrivacy} onChange={(e) => save({ youtubePrivacy: e.target.value as Settings['youtubePrivacy'] })} aria-label="Who can watch">
+              <option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option>
+            </select>
+          </Field>
+        </div>
+      ) : <YoutubeAccount busy={false} />)}
+      {dest === 'rtmp' && (
+        <div className="grid2">
+          <Field label="Server URL"><input defaultValue={s.rtmpUrl} placeholder="rtmp://live.example.com/app" aria-label="Server URL" onBlur={(e) => e.target.value !== s.rtmpUrl && save({ rtmpUrl: e.target.value })} /></Field>
+          <Field label={<>Stream key {s.hasStreamKey && <em className="ok-t">· saved</em>}</>} hint="Stays in vStream's backend; never shown again.">
+            <div className="input-row">
+              <input type="password" autoComplete="off" value={key} placeholder={s.hasStreamKey ? 'Paste to replace' : 'Paste your stream key'} onChange={(e) => setKey(e.target.value)} aria-label="Stream key" />
+              <button className="btn sm" disabled={!key.trim()} onClick={async () => { await save({ streamKey: key }); setKey(''); }}>Save</button>
+            </div>
+          </Field>
+        </div>
+      )}
+      <div className="grid2">
+        <Field label="Open on">
+          <select value={open} onChange={(e) => setOpen(e.target.value)} aria-label="Opening scene">{scenes.map((sc) => <option key={sc.id} value={sc.id}>{sc.name}{sc.id === liveId ? ' (on air now)' : ''}</option>)}</select>
+        </Field>
+        <Field label="Microphone">
+          <select value={mic} onChange={(e) => setMic(e.target.value)} aria-label="Microphone">
+            <option value="">System default</option><option value="none">No microphone</option>
+            {mics.filter((d) => d.deviceId && d.deviceId !== 'default').map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div className="opt-row"><span>Start trivia when the stream starts</span><Switch on={startTrivia} onChange={setStartTrivia} label="Start trivia" /></div>
+      <div className="opt-row"><span>Fan Cards machine on</span><Switch on={machine} onChange={setMachine} label="Fan Cards machine" /></div>
+      <ul className="checks" aria-label="Before you go live">
+        {checks.map((c, i) => (
+          <li key={i}><span className={`ck ${c.st}`}><Icon n={c.st === 'ok' ? 'check' : c.st === 'warn' ? 'warn' : 'x'} s={13} /></span>
+            <div><strong>{c.label}</strong><span className="muted">{c.detail}</span></div></li>
+        ))}
+      </ul>
+      {err && <p className="field-err">{err}</p>}
+    </Sheet>
+  );
+}
+
+function EndSheet() {
+  const out = useOutputStatus();
+  const stats = useStats();
+  const now = useNow(1000);
+  const test = out.destination === 'file';
+  const starting = out.state === 'connecting' || out.state === 'starting';
+  const secs = out.startedAt ? Math.max(0, (now - out.startedAt) / 1000) : 0;
+  return (
+    <Sheet title={starting ? 'Stop starting?' : test ? 'Stop the recording?' : 'End the stream?'}
+      sub={starting ? 'The stream is still connecting.' : test ? 'Your test recording is saved.' : 'Viewers see that the stream ended. YouTube keeps the replay.'}
+      foot={<>
+        <button className="btn ghost" onClick={closeSheet}>{test ? 'Keep recording' : 'Keep streaming'}</button>
+        <button className="btn live" onClick={() => { closeSheet(); stopOutput(); }}>{test ? 'Stop recording' : starting ? 'Stop' : 'End stream'}</button>
+      </>}>
+      <div className="kpis k3">
+        <Kpi k="On air" v={<span className="mono">{timecode(secs)}</span>} />
+        <Kpi k="Watching" v={test ? '—' : fmtNum(stats?.summary?.viewers)} />
+        <Kpi k="Messages" v={fmtNum(stats?.summary?.messages ?? 0)} />
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- settings ---------- */
+function PerfLine({ busy }: { busy: boolean }) {
+  const [remote, setRemote] = useState<{ render: ReturnType<typeof renderPerf>; output: typeof outputPerf } | null>(null);
+  useNow(1000);
+  useEffect(() => {
+    if (!isControl()) return;
+    const t = setInterval(() => fetch('/api/diag').then((r) => r.json()).then((d) => setRemote(d.studio?.render ? d.studio : null)).catch(() => {}), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (isControl() && !remote) return null;
+  const r = isControl() ? remote!.render : renderPerf();
+  const o = isControl() ? remote!.output : outputPerf;
+  const bad = r.fps < 28 || r.late > 5;
+  return <p className={bad ? 'field-err' : 'field-h'}>{isControl() ? 'Engine' : 'This window'}: {r.fps} fps · {r.late}% late frames · worst gap {r.worstMs} ms{busy && ` · ${o.sent} frames sent, ${o.dropped} repeated`}</p>;
+}
+
+function SettingsSheet() {
+  const s = useSettings();
+  const out = useOutputStatus();
+  const engine = useEngineInfo();
+  const transition = useStore((st) => st.project.transition);
+  const [err, setErr] = useState('');
+  const busy = BUSY_STATES.includes(out.state);
+  if (!s) return <Sheet title="Settings"><div className="empty sm"><span className="spin" />Loading…</div></Sheet>;
+  const save = (patch: Partial<Settings>) => saveSettings(patch).then(setErr);
+  return (
+    <Sheet title="Settings" wide>
+      <section className="set-sec">
+        <h3>Where your stream is made</h3>
+        <div className="radio-cards" role="radiogroup" aria-label="Where your stream is made">
+          {([['server', 'vStream engine', 'cloud', "Runs in the background on the machine that runs vStream (this laptop or your Steam Deck). This window only controls it, so closing it never stops the stream."],
+            ['window', 'This window', 'monitor', 'The window draws and encodes the stream itself. Needed for camera and screen-share layers today.']] as const).map(([id, name, icon, desc]) => (
+            <button key={id} type="button" role="radio" aria-checked={s.engine === id} className={`rcard${s.engine === id ? ' on' : ''}`} disabled={busy}
+              onClick={async () => { if (s.engine === id) return; const e = await saveSettings({ engine: id }); if (e) setErr(e); else location.reload(); }}>
+              {id === 'server' && <span className="chip cue xs">Recommended</span>}<Icon n={icon} s={22} /><strong>{name}</strong><span>{desc}</span>
+            </button>
+          ))}
+        </div>
+        {s.engine === 'server' && <p className={engine.state === 'running' ? 'field-h' : 'field-err'}>Engine {{ running: 'running', starting: 'starting…', down: 'not running', unknown: 'connecting…' }[engine.state]}{engine.error ? ` · ${engine.error}` : ''}</p>}
+        <PerfLine busy={busy} />
+        {busy && <p className="field-h">End the stream to switch.</p>}
+      </section>
+      <section className="set-sec"><h3>YouTube</h3><YoutubeAccount busy={busy} /><BroadcastStatus /></section>
+      <section className="set-sec">
+        <h3>Picture</h3>
+        <div className="grid2">
+          <Field label="Quality" hint="720p keeps a steady 30 fps on most machines.">
+            <Seg size="full" value={s.quality} label="Quality" disabled={busy} onChange={(quality) => save({ quality })} options={[[1280, '720p'], [1920, '1080p']]} />
+          </Field>
+          <Field label="Bitrate (kbps)" hint="6000 suits 720p; 9000 suits 1080p.">
+            <input type="number" min={1000} max={20000} step={500} defaultValue={s.videoBitrateKbps} key={s.videoBitrateKbps} disabled={busy} aria-label="Bitrate"
+              onBlur={(e) => +e.target.value !== s.videoBitrateKbps && save({ videoBitrateKbps: +e.target.value })} />
+          </Field>
+        </div>
+        <Field label="Encoder">
+          <select value={s.encoder} disabled={busy} onChange={(e) => save({ encoder: e.target.value as Settings['encoder'] })} aria-label="Encoder">
+            <option value="h264_vaapi">Graphics chip: Intel / AMD (VAAPI)</option>
+            <option value="h264_nvenc">Graphics chip: NVIDIA (NVENC)</option>
+            <option value="libx264">Processor (x264)</option>
+          </select>
+        </Field>
+      </section>
+      <section className="set-sec">
+        <h3>Transitions</h3>
+        <div className="opt-row"><span>Style</span><Seg size="sm" value={transition.kind} label="Transition" onChange={(k) => actions.setTransition(k)} options={[['cut', 'Cut'], ['fade', 'Fade'], ['slide', 'Slide']]} /></div>
+        {transition.kind !== 'cut' && (
+          <Field label="Length" aside={<span className="mono">{transition.durationMs} ms</span>}>
+            <input type="range" min={150} max={2000} step={50} value={transition.durationMs} onChange={(e) => actions.setTransition(transition.kind, +e.target.value)} aria-label="Transition length" />
+          </Field>
+        )}
+      </section>
+      <section className="set-sec"><button className="btn sm" onClick={() => openSheet('shortcuts')}><Icon n="kbd" s={15} />Keyboard shortcuts</button></section>
+      {err && <p className="field-err">{err}</p>}
+    </Sheet>
+  );
+}
+
+function ShortcutsSheet() {
+  const keys: [string, string[]][] = [
+    ['Put the next scene on air (Control)', ['Space']], ['Pick a scene: next (Control) or to edit (Edit)', ['1', '–', '9']], ['Switch to Edit, Control or Insights', ['E', 'C', 'I']],
+    ['Nudge the selected layer', ['←', '↑', '→', '↓']], ['Nudge by 10 px', ['Shift', '+ arrows']], ['Remove the selected layer', ['Delete']],
+    ['Keep the shape while resizing', ['Shift', '+ drag']], ['Place without snapping', ['Alt', '+ drag']], ['Close or deselect', ['Esc']],
+  ];
+  return <Sheet title="Keyboard shortcuts"><ul className="keys">{keys.map(([t, ks]) => <li key={t}><span>{t}</span><span>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</span></li>)}</ul></Sheet>;
+}
+
+export function Sheets() {
+  const sheet = useSheet();
+  if (sheet === 'golive') return <GoLiveSheet />;
+  if (sheet === 'end') return <EndSheet />;
+  if (sheet === 'settings') return <SettingsSheet />;
+  if (sheet === 'shortcuts') return <ShortcutsSheet />;
+  return null;
+}

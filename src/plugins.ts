@@ -112,8 +112,8 @@ export function setPluginsPaused(on: boolean) {
 /** Scenes whose plugin layers are on screen right now. */
 function shownScenes() {
   if (paused) return new Set<string>();
-  const { project: p, transition: t } = getState();
-  return new Set([p.liveSceneId, p.studioMode ? p.previewSceneId : '', t?.toId ?? '', t?.fromId ?? ''].filter(Boolean));
+  const { project: p, transition: t, targetSceneId } = getState();
+  return new Set([p.liveSceneId, targetSceneId, t?.toId ?? '', t?.fromId ?? ''].filter(Boolean));
 }
 
 function sync() {
@@ -171,12 +171,14 @@ export function reloadPlugin(id: string) {
 
 let lastProject: unknown = null;
 let lastTransition: unknown = null;
+let lastTarget = '';
 export function startPluginSync() {
   const run = () => {
-    const { project, loaded, transition } = getState();
-    if (!loaded || (project === lastProject && transition === lastTransition)) return;
+    const { project, loaded, transition, targetSceneId } = getState();
+    if (!loaded || (project === lastProject && transition === lastTransition && targetSceneId === lastTarget)) return;
     lastProject = project;
     lastTransition = transition;
+    lastTarget = targetSceneId;
     sync();
   };
   subscribe(run);

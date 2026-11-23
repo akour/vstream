@@ -84,6 +84,17 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     res.json({ ok: true });
   });
   app.get('/api/chat/recent', (_req, res) => res.json(chat.recent()));
+  // "Show on stream": a chat message drawn over the program for 8 seconds (by the engine / the streaming window).
+  app.post('/api/chat/highlight', json, (req, res) => {
+    const b = req.body || {};
+    const h = {
+      id: String(b.id || Date.now()).slice(0, 80), author: String(b.author || '').trim().slice(0, 60), text: String(b.text || '').trim().slice(0, 200),
+      role: ['host', 'mod', 'member'].includes(b.role) ? b.role : '', until: Date.now() + 8000,
+    };
+    if (!h.author || !h.text) return res.status(400).json({ error: 'Pick a chat message to show.' });
+    for (const [ws] of clients) send(ws, { type: 'highlight', h });
+    res.json({ ok: true });
+  });
 
   // Viewers' profile pictures, served from this origin: the studio can't draw
   // images straight from YouTube's servers into the stream (Chrome would mark

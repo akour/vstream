@@ -1,5 +1,6 @@
 import { allChannelLevels, captureMonitorMix, pushRemoteMic, startAudio } from './audio';
-import { TAG_EDIT, TAG_MIC, TAG_MONITOR, TAG_PROGRAM, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
+import './games'; // game state (cards, highlights) for drawing
+import { TAG_EDIT, TAG_MIC, TAG_MONITOR, TAG_PROGRAM, TAG_THUMB, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
 import { programCanvas, setEngineIdle } from './engine';
 import { allMediaStatuses, reloadMedia, setMediaPaused, startMediaSync } from './mediaSources';
 import { BUSY_STATES, onOutputStatus, outputStatusNow, rejoinIfLive, startOutput, stopOutput } from './output';
@@ -18,7 +19,6 @@ const PREVIEW_H = 640;
 const PREVIEW_MS = 100; // 10 pictures a second for the studio windows
 
 let watchers = 0;
-let editSceneId = '';
 
 let settled = false; // don't idle before a running stream had the chance to be picked up again
 function updateIdle() {
@@ -50,6 +50,7 @@ async function sendPreviews() {
       program.c.convertToBlob({ type: 'image/jpeg', quality: 0.72 }).then(async (b) => { sendControlBinary(TAG_PROGRAM, await b.arrayBuffer(), 512 * 1024); }),
     ];
     // The scene a window is editing, when it isn't the one on air.
+    const editSceneId = getState().targetSceneId;
     if (editSceneId && editSceneId !== project.liveSceneId && !transition) {
       const scene = findScene(project, editSceneId);
       if (scene.id === editSceneId) {
@@ -64,6 +65,31 @@ async function sendPreviews() {
     console.error('[engine] preview', e);
   } finally {
     encoding = false;
+  }
+}
+
+/** Small pictures of every scene for the windows' scenes list. */
+const thumb = new OffscreenCanvas(108, 192);
+const thumbCtx = thumb.getContext('2d', { alpha: false })!;
+let thumbing = false;
+async function sendThumbs() {
+  if (thumbing || watchers === 0) return;
+  thumbing = true;
+  try {
+    for (const scene of getState().project.scenes) {
+      thumbCtx.setTransform(108 / 1080, 0, 0, 192 / 1920, 0, 0);
+      renderFrame(thumbCtx as unknown as CanvasRenderingContext2D, { scene, placeholders: false });
+      thumbCtx.setTransform(1, 0, 0, 1, 0, 0);
+      const jpeg = new Uint8Array(await (await thumb.convertToBlob({ type: 'image/jpeg', quality: 0.7 })).arrayBuffer());
+      const id = new TextEncoder().encode(scene.id).slice(0, 255);
+      const msg = new Uint8Array(1 + id.length + jpeg.length);
+      msg[0] = id.length; msg.set(id, 1); msg.set(jpeg, 1 + id.length);
+      sendControlBinary(TAG_THUMB, msg, 512 * 1024);
+    }
+  } catch (e) {
+    console.error('[engine] thumbnails', e);
+  } finally {
+    thumbing = false;
   }
 }
 
@@ -98,7 +124,7 @@ export async function runEngine() {
             ? (s.transition && s.transition.fromId === t.fromId && s.transition.toId === t.toId ? s.transition : { ...t, start: performance.now() - (t.elapsed || 0) })
             : null,
         }));
-        editSceneId = msg.editSceneId || '';
+        setState((s) => ({ ...s, targetSceneId: msg.editSceneId || s.project.liveSceneId }));
         break;
       }
       case 'start':
@@ -132,6 +158,7 @@ export async function runEngine() {
   connectControl();
 
   setInterval(() => void sendPreviews(), PREVIEW_MS);
+  setInterval(() => void sendThumbs(), 1500);
   setInterval(() => {
     if (watchers === 0) return;
     sendControl({ type: 'levels', levels: allChannelLevels(), channels: Object.keys(allChannelLevels()) });

@@ -10,6 +10,18 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.8.0 — New studio design (2026-11-23)
+- A new look and layout: the studio is a broadcast desk with three modes. **Edit** builds scenes, **Control** runs the show, **Insights** shows the numbers.
+- Control: the scene on air (red) and the next scene (green) side by side; pick next by clicking a scene or pressing 1–9, put it on air with Take or Space. The scene that was on air becomes next.
+- Edit: edit any scene without putting it on air; "Shorts safe zones" show where YouTube's buttons, title and chat cover a vertical live; an empty scene offers quick adds.
+- Live scene thumbnails in the scenes list (from the engine).
+- **Go live** sheet: destination, title and privacy, microphone, opening scene, start trivia / Fan Cards, and checks before you go (engine, YouTube, mic, scene).
+- Chat panel with profile pictures and badges; **Show on stream** puts a chat message over the stream for 8 seconds. Test viewers switch for rehearsals.
+- Trivia and Fan Cards panels next to the chat, with a warning when the game isn't in the scene on air.
+- Insights page: live numbers and charts while streaming, and past streams. A **recap** opens when a stream ends: viewers chart, the busiest chat moments with copyable times, trivia leaders.
+- Settings in one place: where the stream is made, YouTube account, quality, bitrate, encoder, transitions.
+- Phone layout: stream on top with Scenes, Edit, Games, Chat and Stats tabs.
+
 ## 0.7.0 — Steam Deck engine (2026-11-23)
 - vStream runs on the Steam Deck: `bash desktop/deck-deploy.sh` sends the code over Tailscale SSH and installs it there as the `vstream` service (`--copy-data` the first time copies the YouTube sign-in, settings, scenes and games). On the Deck it draws your scenes at 30 fps on its graphics chip using about 2 of its 8 CPU threads.
 - Fix: on the Steam Deck, hardware video decoding knocked the engine's graphics chip out (Chromium then drew everything in software at ~26 fps). The engine now decodes media layers on the CPU, and media layers pick ~720p (30 fps when offered) instead of 1080p60: a 16:9 video on the vertical canvas is only 608 px tall.
