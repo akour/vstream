@@ -15,13 +15,18 @@ NODE="$(command -v node)"
 
 # Never restart the app under a running stream: that would cut the feed and
 # YouTube would end the broadcast. Pass --force only if you really mean it.
-if [ "${1:-}" != "--force" ]; then
+# Checked before building and again right before the restart, because a stream
+# can be started while the build runs.
+check_idle() {
+  [ "${FORCE:-}" = 1 ] && return 0
   state=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p')
   if [ -n "$state" ] && [ "$state" != "idle" ] && [ "$state" != "stopped" ] && [ "$state" != "failed" ]; then
-    echo "vStream is currently streaming/recording (state: $state). Not reinstalling now — stop the stream first." >&2
+    echo "vStream is currently streaming/recording (state: $state). Not $1 now — stop the stream first." >&2
     exit 1
   fi
-fi
+}
+[ "${1:-}" = "--force" ] && FORCE=1
+check_idle "reinstalling"
 
 echo "Building vStream from $REPO"
 (cd "$REPO" && npm install --no-audit --no-fund --silent && npm run build --silent)
@@ -89,6 +94,7 @@ StartupWMClass=vstream
 EOF
 
 systemctl --user daemon-reload
+check_idle "restarting (the new version is built and will load on the next restart)"
 systemctl --user restart vstream.service
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 echo "Installed. Open “vStream” from the app menu (or run $APP_DIR/open-vstream)."
