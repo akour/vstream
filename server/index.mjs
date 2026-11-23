@@ -95,6 +95,9 @@ app.post('/api/media/ensure', express.json(), wrap(async (req, res) => res.json(
 app.post('/api/media/:id/restart', (req, res) => { media.restart(req.params.id); res.json({ ok: true }); });
 app.delete('/api/media/:id', (req, res) => { media.release(req.params.id); res.json({ ok: true }); });
 app.use('/media', express.static(MEDIA_DIR, { fallthrough: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-store') }));
+// A playlist that isn't there yet (a media layer still starting, e.g. right after a restart) is a
+// normal 404 the player retries, not an error worth logging.
+app.use('/media', (err, _req, res, next) => (err.status === 404 ? res.status(404).end() : next(err)));
 
 // Studio pipeline timing reports (latest per studio tab is enough).
 let diag = null;

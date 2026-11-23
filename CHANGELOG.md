@@ -10,6 +10,11 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.5.1 — Sign-in survives restarts (2026-11-23)
+- Fix: YouTube could sign out after an app restart. Two saves of the same settings file at the same moment shared one temp file and mixed their contents; on the next start the file couldn't be read. Saves to a file now run one at a time, each with its own temp file.
+- A damaged settings file is now kept aside (`<file>.broken-<time>`) and reported in the log instead of silently treated as empty.
+- Media layers that are still starting (e.g. right after a restart) no longer fill the log with "file not found" errors.
+
 ## 0.5.0 — Version in the top bar (2026-11-23)
 - The top bar shows the running version and the name of the latest change; hover for the date and commit.
 - Says when a newer version is built and waiting for a restart, and when this window needs Ctrl+R.

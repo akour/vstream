@@ -1,6 +1,6 @@
 {
   "name": "vertical-stream-studio",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Browser-based, vertical-first (1080x1920) streaming studio with a local FFmpeg/RTMP backend.",
@@ -10,7 +10,7 @@
     "start": "node server/index.mjs",
     "typecheck": "tsc --noEmit",
     "app:install": "bash desktop/install.sh",
-    "test": "node --test server/games/answer-match.test.mjs server/games/paint.test.mjs server/games/cards.test.mjs server/youtube-chat-web.test.mjs"
+    "test": "node --test server/games/answer-match.test.mjs server/games/paint.test.mjs server/games/cards.test.mjs server/youtube-chat-web.test.mjs server/storage.test.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
