@@ -17,8 +17,17 @@ import { DATA_DIR } from './storage.mjs';
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const IDLE_STOP_MS = 30_000; // no studio heartbeat for this long → stop
 const YTDLP = process.env.VSTREAM_YTDLP || 'yt-dlp';
-// Prefer H.264 + AAC so FFmpeg can copy them into HLS without re-encoding.
-const FORMAT = 'bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]/b[vcodec^=avc1][height<=1080]/bv*[height<=1080]+ba/b[height<=1080]/b';
+// Prefer H.264 + AAC so FFmpeg can copy them into HLS without re-encoding, at about 720p
+// (1280 on the long side): on the 1080-wide vertical canvas a 16:9 video is only 608 px
+// tall, so 1080p or 60 fps sources just cost decoding work in the engine.
+// Order: ~720p at 30 fps, then ~720p at any frame rate, then whatever is best up to 1080p.
+const UPTO_720 = '[height<=1280][width<=1280]';
+const NEAR_720 = [`${UPTO_720}[height>=600]`, `${UPTO_720}[width>=600][height>=1000]`]; // landscape, vertical
+const FORMAT = [
+  ...NEAR_720.flatMap((r) => [`bv*[vcodec^=avc1]${r}[fps<=30]+ba[acodec^=mp4a]`, `b[vcodec^=avc1]${r}[fps<=30]`]),
+  `bv*[vcodec^=avc1]${UPTO_720}+ba[acodec^=mp4a]`, `b[vcodec^=avc1]${UPTO_720}`,
+  'bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]', 'b[vcodec^=avc1][height<=1080]', 'bv*[height<=1080]+ba', 'b[height<=1080]', 'b',
+].join('/');
 
 function resolve(url) {
   return new Promise((ok, fail) => {

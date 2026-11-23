@@ -19,7 +19,7 @@ NODE="$(command -v node)"
 # can be started while the build runs.
 check_idle() {
   [ "${FORCE:-}" = 1 ] && return 0
-  state=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p')
+  state=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
   if [ -n "$state" ] && [ "$state" != "idle" ] && [ "$state" != "stopped" ] && [ "$state" != "failed" ]; then
     echo "vStream is currently streaming/recording (state: $state). Not $1 now — stop the stream first." >&2
     exit 1

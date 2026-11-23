@@ -10,6 +10,14 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.7.0 — Steam Deck engine (2026-11-23)
+- vStream runs on the Steam Deck: `bash desktop/deck-deploy.sh` sends the code over Tailscale SSH and installs it there as the `vstream` service (`--copy-data` the first time copies the YouTube sign-in, settings, scenes and games). On the Deck it draws your scenes at 30 fps on its graphics chip using about 2 of its 8 CPU threads.
+- Fix: on the Steam Deck, hardware video decoding knocked the engine's graphics chip out (Chromium then drew everything in software at ~26 fps). The engine now decodes media layers on the CPU, and media layers pick ~720p (30 fps when offered) instead of 1080p60: a 16:9 video on the vertical canvas is only 608 px tall.
+- "End stream" always works: if the engine is stuck, the backend ends the stream itself 10 s later. A stuck encoder can no longer block stopping.
+- `/api/engine` reports whether the engine draws on the graphics chip, and the log says when it falls back to software. `VSTREAM_ENGINE_DEBUG=1` logs Chromium's own messages; `VSTREAM_ENGINE_ARGS` adds Chromium flags for one machine.
+- The studio accepts being opened from another computer through `tailscale serve` (its HTTPS address is allowed via `VSTREAM_ORIGINS`, which the Deck installer sets). Turning on Tailscale Serve for the tailnet is still to do.
+- Installers no longer stop on a first install (the "is it streaming?" check failed when nothing was running yet).
+
 ## 0.6.1 — Quiet when idle (2026-11-23)
 - With no studio window open and nothing streaming, the engine also stops media layers (Twitch, YouTube, videos); they start again when a window opens. Your scenes idle at about 0.1 CPU thread instead of 1.2.
 - The engine waits until a running stream has been picked up again (after an app restart) before going idle.

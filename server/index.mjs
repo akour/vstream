@@ -15,6 +15,22 @@ import { cleanUpData } from './cleanup.mjs';
 import { createEngineHost } from './engine-host.mjs';
 
 const DEV = process.argv.includes('--dev');
+
+/**
+ * Requests must come from vStream's own page: opened here (http://127.0.0.1:PORT) or
+ * from another computer through `tailscale serve` (https://<machine>.<tailnet>.ts.net,
+ * which the Deck installer lists in VSTREAM_ORIGINS). Any other website is refused.
+ */
+const EXTRA_ORIGINS = (process.env.VSTREAM_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+function sameOrigin(req) {
+  const origin = req.headers.origin || '';
+  if (!origin) return false;
+  if (EXTRA_ORIGINS.includes(origin)) return true;
+  let host;
+  try { host = new URL(origin).host; } catch { return false; }
+  const hosts = [req.headers.host, req.headers['x-forwarded-host']].filter(Boolean).flatMap((h) => String(h).split(','));
+  return hosts.some((h) => h.trim() === host);
+}
 const HOST = '127.0.0.1'; // local only: never exposed to the network
 const PORT = Number(process.env.PORT) || 4400;
 
@@ -40,7 +56,20 @@ const ingest = createIngest({
   },
 });
 const plugins = createPluginHost({ baseUrl: `http://${HOST}:${PORT}` });
-const engine = createEngineHost({ baseUrl: `http://${HOST}:${PORT}` });
+const engine = createEngineHost({
+  baseUrl: `http://${HOST}:${PORT}`,
+  // "End stream" from a window goes through the engine. If the engine is stuck and the stream
+  // is still running 10 s later, end it here so it can always be stopped.
+  onStopRequested: () => {
+    const started = ingest.status().startedAt;
+    setTimeout(() => {
+      if (ingest.active() && ingest.status().startedAt === started) {
+        console.error('[engine] did not end the stream in time: ending it directly');
+        ingest.stop('user');
+      }
+    }, 10_000).unref();
+  },
+});
 const media = createMediaHost();
 
 const IMAGE_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
@@ -52,7 +81,7 @@ const wrap = (fn) => (req, res) => fn(req, res).catch((e) => res.status(400).jso
 // Only this studio may change things: reject writes coming from other websites' pages.
 app.use('/api', (req, res, next) => {
   const origin = req.headers.origin;
-  if (req.method !== 'GET' && origin && origin !== `http://${req.headers.host}`) return res.status(403).json({ error: 'Forbidden origin.' });
+  if (req.method !== 'GET' && origin && !sameOrigin(req)) return res.status(403).json({ error: 'Forbidden origin.' });
   next();
 });
 
@@ -138,7 +167,7 @@ server.on('upgrade', async (req, socket, head) => {
   const url = new URL(req.url, 'http://localhost');
   if (!['/ws/ingest', '/ws/plugin', '/ws/events', '/ws/control'].includes(url.pathname)) return; // others (e.g. Vite HMR) are handled elsewhere
   const origin = req.headers.origin || '';
-  if (origin !== `http://${req.headers.host}`) { // block other websites from driving the studio
+  if (!sameOrigin(req)) { // block other websites from driving the studio
     socket.destroy();
     return;
   }

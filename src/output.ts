@@ -89,7 +89,8 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
     keyFrame: () => { forceKey = true; },
     stop: async () => {
       off();
-      if (enc.state === 'configured') await enc.flush().catch(() => {});
+      // A stuck encoder (e.g. after a GPU failure) must never block ending the stream.
+      if (enc.state === 'configured') await Promise.race([enc.flush().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
       if (enc.state !== 'closed') enc.close();
     },
   };

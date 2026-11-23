@@ -14,9 +14,13 @@ import { findChrome } from './plugins.mjs';
  */
 
 const RESTART_MS = 3000;
+const DEBUG = Boolean(process.env.VSTREAM_ENGINE_DEBUG);
+const GPU_CHECK_MS = 30_000;
+/** Extra Chromium flags for the engine on this machine (space-separated), e.g. for GPU troubleshooting. */
+const EXTRA_ARGS = (process.env.VSTREAM_ENGINE_ARGS || '').split(/\s+/).filter(Boolean);
 const TAG_PROGRAM = 0x50; // 'P'
 
-export function createEngineHost({ baseUrl }) {
+export function createEngineHost({ baseUrl, onStopRequested }) {
   const token = crypto.randomBytes(18).toString('base64url');
   let wanted = false;
   let browser = null;
@@ -29,6 +33,8 @@ export function createEngineHost({ baseUrl }) {
   let lastStatus = null;
   let lastSources = null;
   let lastProgram = null;
+  /** What the engine's Chromium actually runs on the graphics chip ('enabled') or in software. */
+  let gpu = null;
 
   const sendJson = (ws, msg) => ws.readyState === 1 && ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
   function setInfo(next) {
@@ -51,12 +57,18 @@ export function createEngineHost({ baseUrl }) {
       const b = await puppeteer.launch({
         executablePath,
         headless: true,
+        dumpio: DEBUG, // VSTREAM_ENGINE_DEBUG=1: Chromium's own messages (GPU process errors…) go to the log
         defaultViewport: { width: 1280, height: 720 },
         args: [
           '--enable-gpu', '--use-angle=gl-egl', // draw on the graphics chip (falls back to software by itself)
+          // Hardware video decoding hands the canvas frames the GPU can't read back on some drivers
+          // (Steam Deck): the GPU process crashes and Chromium falls back to drawing everything in
+          // software. Media layers are decoded on the CPU instead (they're capped at ~720p30).
+          '--disable-accelerated-video-decode',
           '--autoplay-policy=no-user-gesture-required',
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
           '--disable-features=IntensiveWakeUpThrottling',
+          ...EXTRA_ARGS,
         ],
       });
       browser = b;
@@ -73,6 +85,7 @@ export function createEngineHost({ baseUrl }) {
       page.on('pageerror', (e) => console.error('[engine] page error:', String(e.message || e).slice(0, 300)));
       page.on('error', () => b.close().catch(() => {})); // the page crashed: start over
       await page.goto(`${baseUrl}/?engine=${encodeURIComponent(token)}`, { waitUntil: 'load', timeout: 30_000 });
+      void checkGpu(b);
     })()
       .catch((e) => {
         console.error('[engine] could not start:', e.message);
@@ -85,6 +98,19 @@ export function createEngineHost({ baseUrl }) {
       .finally(() => { launching = null; });
     return launching;
   }
+
+  async function checkGpu(b = browser) {
+    if (!b) return;
+    try {
+      const s = await b.target().createCDPSession();
+      const f = (await s.send('SystemInfo.getInfo')).gpu.featureStatus || {};
+      await s.detach().catch(() => {});
+      const next = { canvas: f['2d_canvas'] || '', compositing: f.gpu_compositing || '', videoDecode: f.video_decode || '', videoEncode: f.video_encode || '' };
+      if (gpu && gpu.canvas === 'enabled' && next.canvas !== 'enabled') console.error('[engine] lost the graphics chip: drawing in software now', JSON.stringify(next));
+      gpu = next;
+    } catch { /* browser going away */ }
+  }
+  setInterval(() => void checkGpu(), GPU_CHECK_MS).unref();
 
   function scheduleRestart() {
     clearTimeout(restartTimer);
@@ -139,6 +165,7 @@ export function createEngineHost({ baseUrl }) {
       const text = String(data);
       if (!/^\{"type":"(state|start|stop|cmd)"/.test(text)) return;
       engineWs.send(text);
+      if (text.startsWith('{"type":"stop"')) onStopRequested?.();
     });
     ws.on('close', () => {
       controls.delete(ws);
@@ -167,7 +194,7 @@ export function createEngineHost({ baseUrl }) {
       }
       return attachControl(ws);
     },
-    status: () => ({ ...info, windows: controls.size }),
+    status: () => ({ ...info, windows: controls.size, gpu }),
     async shutdown() {
       wanted = false;
       clearTimeout(restartTimer);
