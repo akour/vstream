@@ -4,7 +4,6 @@ import { createTestPlayers } from '../test-players.mjs';
 import { createYoutube } from '../youtube.mjs';
 import { createOpenTdb } from './opentdb.mjs';
 import { createTrivia } from './trivia.mjs';
-import { createPaint } from './paint.mjs';
 import { createCards } from './cards.mjs';
 import { createStats } from '../stats.mjs';
 
@@ -26,29 +25,6 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       broadcastTrivia();
     },
   });
-  // Paint Clash: the studio draws the arena from 30 Hz frames (studio clients only).
-  const paint = await createPaint({
-    chat,
-    onChange: ({ fullGrid = false } = {}) => {
-      players?.onPaintChange();
-      broadcastPaint(fullGrid);
-    },
-    onFrame: (f) => {
-      const data = JSON.stringify(f);
-      for (const [ws, role] of clients) if (role === 'studio' && ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(data);
-    },
-  });
-  function broadcastPaint(fullGrid = false) {
-    const msg = { type: 'paint', state: { ...paint.state(), testPlayers: players?.count() ?? 0, fullLeaderboard: paint.fullLeaderboard() } };
-    const grid = fullGrid ? { type: 'pg', grid: paint.grid() } : null;
-    for (const [ws, role] of clients) {
-      if (role !== 'studio') continue;
-      send(ws, msg);
-      if (grid) send(ws, grid);
-    }
-  }
-  setInterval(() => clients.size && broadcastPaint(), 500).unref(); // live ranking + countdown
-
   // Fan Cards: state changes only when a card starts/ends or the line changes.
   const cards = await createCards({ chat, onChange: () => { players?.onCardsChange(); broadcastCards(); } });
   const cardsMsg = () => ({ type: 'cards', state: { ...cards.state(), testPlayers: players?.count() ?? 0 } });
@@ -57,7 +33,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     for (const [ws, role] of clients) if (role === 'studio') send(ws, msg);
   }
 
-  players = createTestPlayers({ chat, trivia, paint, cards });
+  players = createTestPlayers({ chat, trivia, cards });
 
   let youtube = null; // onChange can fire before createYoutube resolves
   youtube = await createYoutube({ chat, baseUrl, onChange: () => youtube && broadcastStudio({ type: 'youtube', status: youtube.status() }) });
@@ -89,12 +65,6 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   r.post('/trivia/stop', (_req, res) => { trivia.stop(); res.json({ ok: true }); });
   r.post('/trivia/reset-scores', (_req, res) => { trivia.resetScores(); res.json({ ok: true }); });
   r.put('/trivia/settings', json, (req, res) => res.json(trivia.updateSettings(req.body || {})));
-  r.get('/paint', (_req, res) => res.json(paint.state()));
-  r.post('/paint/start', (_req, res) => { paint.start(); res.json({ ok: true }); });
-  r.post('/paint/next', (_req, res) => { paint.next(); res.json({ ok: true }); });
-  r.post('/paint/stop', (_req, res) => { paint.stop(); res.json({ ok: true }); });
-  r.post('/paint/reset-scores', (_req, res) => { paint.resetScores(); res.json({ ok: true }); });
-  r.put('/paint/settings', json, (req, res) => res.json(paint.updateSettings(req.body || {})));
   r.post('/cards/start', (_req, res) => { cards.start(); res.json({ ok: true }); });
   r.post('/cards/stop', (_req, res) => { cards.stop(); res.json({ ok: true }); });
   r.post('/cards/reset', (_req, res) => { cards.reset(); res.json({ ok: true }); });
@@ -103,7 +73,6 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   r.put('/test-players', json, (req, res) => {
     const n = players.setCount(req.body?.count);
     broadcastTrivia();
-    broadcastPaint();
     broadcastCards();
     res.json({ count: n });
   });
@@ -172,8 +141,6 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       send(ws, { type: 'trivia', state: role === 'studio' ? { ...trivia.studioState(), testPlayers: players.count() } : trivia.publicState() });
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
-        send(ws, { type: 'paint', state: { ...paint.state(), testPlayers: players.count(), fullLeaderboard: paint.fullLeaderboard() } });
-        send(ws, { type: 'pg', grid: paint.grid() });
         send(ws, cardsMsg());
         send(ws, { type: 'stats', state: stats.state() });
       }

@@ -10,6 +10,9 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.5.2 — One less game (2026-11-23)
+- A chat game is removed completely: its code, its buttons and settings, its layers and scenes in your saved project (a backup copy is kept), and its saved scores. The games are now Trivia and Fan Cards.
+
 ## 0.5.1 — Sign-in survives restarts (2026-11-23)
 - Fix: YouTube could sign out after an app restart. Two saves of the same settings file at the same moment shared one temp file and mixed their contents; on the next start the file couldn't be read. Saves to a file now run one at a time, each with its own temp file.
 - A damaged settings file is now kept aside (`<file>.broken-<time>`) and reported in the log instead of silently treated as empty.
@@ -39,4 +42,4 @@ The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 - Chat is read the way youtube.com's chat window reads it, so games keep working when the YouTube API allowance runs out. The API reader is the fallback.
 
 ## 0.1.0 — Studio base (2026-11-22)
-- Vertical studio, scenes and layers, plugins, media, mixer, YouTube streaming, trivia, paint clash and fan cards.
+- Vertical studio, scenes and layers, plugins, media, mixer, YouTube streaming, trivia and fan cards.

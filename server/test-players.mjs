@@ -2,13 +2,13 @@
  * Simulated chatters for rehearsing a game without a live audience. They post
  * through the normal chat hub, like real viewers.
  *  - Trivia: each answers every question once, at a random moment, right about half the time.
- *  - Paint Clash: each joins with an emoji and chats (boosts) every few seconds.
+ *  - Fan Cards: each says hi now and then, and sometimes asks for another card.
  */
 const NAMES = ['Nova', 'Pixel', 'Mango', 'Zed', 'Luna', 'Kiwi', 'Echo', 'Blaze', 'Juno', 'Rook', 'Sora', 'Taco', 'Vex', 'Yuki', 'Orbit', 'Fable', 'Goose', 'Hex', 'Ivy', 'Quill'];
 const EMOJIS = ['🔥', '🐱', '🍕', '🚀', '😎', '🌈', '👻', '🐢', '⚡', '🍩', '🎮', '🦖', '🍉', '💎', '🐧', '🌵', '🎃', '🦁', '🍄', '🐳'];
 const nameOf = (i) => `${NAMES[i % NAMES.length]}${i >= NAMES.length ? Math.floor(i / NAMES.length) + 1 : ''}`;
 
-export function createTestPlayers({ chat, trivia, paint, cards }) {
+export function createTestPlayers({ chat, trivia, cards }) {
   let count = 0;
   let lastRound = -1;
   const timers = new Set();
@@ -31,23 +31,6 @@ export function createTestPlayers({ chat, trivia, paint, cards }) {
     }
   }
 
-  // Paint Clash: a chat loop per player while a round is on.
-  let paintLoop = null;
-  function onPaintChange() {
-    const playing = paint?.state().phase === 'playing';
-    if (playing && count && !paintLoop) {
-      paintLoop = setInterval(() => {
-        if (paint.state().phase !== 'playing') return;
-        for (let i = 0; i < count; i++) {
-          if (Math.random() < 0.12) later(Math.random() * 1000, () => say(i, Math.random() < 0.5 ? EMOJIS[i % EMOJIS.length] : 'go go go'));
-        }
-      }, 1000);
-    } else if ((!playing || !count) && paintLoop) {
-      clearInterval(paintLoop);
-      paintLoop = null;
-    }
-  }
-
   // Fan Cards: test players say hi now and then, and sometimes ask for another card.
   let cardsLoop = null;
   function onCardsChange() {
@@ -64,7 +47,6 @@ export function createTestPlayers({ chat, trivia, paint, cards }) {
 
   return {
     onTriviaChange,
-    onPaintChange,
     onCardsChange,
     setCount(n) {
       count = Math.max(0, Math.min(200, Math.round(+n) || 0));
@@ -72,7 +54,6 @@ export function createTestPlayers({ chat, trivia, paint, cards }) {
         for (const t of timers) clearTimeout(t);
         timers.clear();
       }
-      onPaintChange();
       onCardsChange();
       return count;
     },

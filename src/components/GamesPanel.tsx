@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { gameApi, serverNow, useCards, useChatLog, usePaint, useTrivia, useYoutube, type TriviaSettings } from '../games';
+import { gameApi, serverNow, useCards, useChatLog, useTrivia, useYoutube, type TriviaSettings } from '../games';
 import { RARITY } from '../cards';
 import { CARD_MACHINE } from './Panels';
-import type { PaintSettings } from '../paint';
 import { actions, findScene, useStore } from '../store';
 import { CANVAS_W } from '../types';
 
@@ -136,16 +135,15 @@ const GAME_KEY = 'vss.game';
 
 /** Games panel: pick a game; chat source and test chat are shared. */
 export function GamesPanel() {
-  type Game = 'trivia' | 'paint' | 'cards';
+  type Game = 'trivia' | 'cards';
   const [game, setGame] = useState<Game>(() => {
-    try { const g = localStorage.getItem(GAME_KEY); return g === 'paint' || g === 'cards' ? g : 'trivia'; } catch { return 'trivia'; }
+    try { const g = localStorage.getItem(GAME_KEY); return g === 'cards' ? g : 'trivia'; } catch { return 'trivia'; }
   });
   const pick = (g: Game) => {
     setGame(g);
     try { localStorage.setItem(GAME_KEY, g); } catch { /* per-viewer convenience only */ }
   };
   const t = useTrivia();
-  const p = usePaint();
   const c = useCards();
   return (
     <section className="panel">
@@ -154,9 +152,8 @@ export function GamesPanel() {
         <div className="seg">
           <button className={game === 'trivia' ? 'on' : ''} onClick={() => pick('trivia')}>Trivia{t && !['idle', 'finished'].includes(t.phase) ? ' ●' : ''}</button>
           <button className={game === 'cards' ? 'on' : ''} onClick={() => pick('cards')}>Fan Cards{c?.running ? ' ●' : ''}</button>
-          <button className={game === 'paint' ? 'on' : ''} onClick={() => pick('paint')}>Paint Clash{p && p.phase !== 'idle' ? ' ●' : ''}</button>
         </div>
-        {game === 'trivia' ? <TriviaGame /> : game === 'cards' ? <CardsGame /> : <PaintGame />}
+        {game === 'trivia' ? <TriviaGame /> : <CardsGame />}
         <ChatSource />
         <TestChat testPlayers={t?.testPlayers ?? 0} />
       </div>
@@ -223,85 +220,6 @@ function CardsGame() {
           </label>
         </div>
       </details>
-    </>
-  );
-}
-
-const PAINT_PHASE: Record<string, string> = { idle: 'Not running', playing: 'Round on', results: 'Showing winner' };
-
-function PaintSettingsForm({ s }: { s: PaintSettings }) {
-  const set = (patch: Partial<PaintSettings>) => gameApi('games/paint/settings', 'PUT', patch).catch(() => {});
-  const num = (key: keyof PaintSettings, label: string, min: number, max: number, hint?: string) => (
-    <label className="field" title={hint}>
-      <span>{label}</span>
-      <input type="number" min={min} max={max} defaultValue={s[key] as number} key={`${key}-${s[key]}`}
-        onBlur={(e) => +e.target.value !== s[key] && set({ [key]: +e.target.value })} />
-    </label>
-  );
-  return (
-    <details className="game-settings">
-      <summary>Settings</summary>
-      <div className="grid2">
-        {num('roundSeconds', 'Round (s)', 20, 600)}
-        {num('resultsSeconds', 'Winner screen (s)', 3, 60)}
-        {num('bots', 'Bots (fill up to)', 0, 20, 'Computer balls that keep the arena busy; one leaves for every viewer who joins.')}
-        {num('boostCooldownSeconds', 'Boost cooldown (s)', 0, 30, 'How often one viewer can boost by chatting.')}
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={s.autoNext} onChange={(e) => set({ autoNext: e.target.checked })} />
-        <span>Start the next round by itself</span>
-      </label>
-    </details>
-  );
-}
-
-function PaintGame() {
-  const p = usePaint();
-  const project = useStore((s) => s.project);
-  useTick(!!p && p.phase !== 'idle');
-  const [err, setErr] = useState('');
-  const run = (path: string) => gameApi(`games/paint/${path}`).then(() => setErr('')).catch((e) => setErr(e.message));
-  const live = findScene(project, project.liveSceneId);
-  const hasLayer = project.scenes.some((sc) => sc.layers.some((l) => l.type === 'game' && l.game === 'paint'));
-  const onAir = live.layers.some((l) => l.type === 'game' && l.game === 'paint' && l.visible);
-  if (!p) return <p className="empty">Connecting…</p>;
-  const left = Math.max(0, Math.ceil((p.endsAt - serverNow()) / 1000));
-  return (
-    <>
-      <div className="hint">Paint Clash · <b>{PAINT_PHASE[p.phase]}</b>{p.phase !== 'idle' && ` · round ${p.round}`}</div>
-      {!hasLayer ? (
-        <button onClick={() => actions.addLayer('game')}>＋ Add Paint Clash to scene</button>
-      ) : !onAir && <p className="warn">The Paint Clash layer isn't visible in the live scene.</p>}
-      {p.phase !== 'idle' && (
-        <div className="game-now">
-          <div className="hint">
-            {p.phase === 'playing' ? `${left}s left` : `next round in ${left}s`} · {p.humans} viewer{p.humans === 1 ? '' : 's'} playing
-          </div>
-          {(p.phase === 'playing' ? p.ranking : p.result?.ranking ?? []).slice(0, 3).map((r, i) => (
-            <div key={r.slot} className="lb-row"><span>{i + 1}. {r.emoji} {r.name}{r.bot ? ' (bot)' : ''}</span><span>{r.pct}%</span></div>
-          ))}
-        </div>
-      )}
-      <div className="btn-row">
-        {p.phase === 'idle'
-          ? <button className="go" onClick={() => run('start')}>▶ Start Paint Clash</button>
-          : <>
-              <button onClick={() => run('next')}>{p.phase === 'playing' ? 'End round now' : 'Next round'}</button>
-              <button className="danger" onClick={() => run('stop')}>Stop</button>
-            </>}
-      </div>
-      {err && <p className="warn">{err}</p>}
-      <div className="lb-mini">
-        <div className="hint">Leaderboard · wins this stream</div>
-        {p.fullLeaderboard.slice(0, 5).map((r, i) => (
-          <div key={r.name + i} className="lb-row"><span>{i + 1}. {r.emoji} {r.name}</span><span>{r.wins} 👑 · {Math.round(r.paint)}%</span></div>
-        ))}
-        {!p.fullLeaderboard.length && <div className="hint">No rounds played yet.</div>}
-        {p.fullLeaderboard.length > 0 && (
-          <button className="link" onClick={() => confirm('Start a new Paint Clash leaderboard? All wins are cleared.') && run('reset-scores')}>New leaderboard</button>
-        )}
-      </div>
-      <PaintSettingsForm s={p.settings} />
     </>
   );
 }

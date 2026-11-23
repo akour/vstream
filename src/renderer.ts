@@ -1,7 +1,6 @@
 import { cameraError, cameraVideo, image, screenVideo } from './media';
 import { mediaFrame, mediaStatus } from './mediaSources';
 import { pluginFrame, pluginStatus } from './plugins';
-import { drawPaint } from './paint';
 import { drawCards } from './cards';
 import { CANVAS_H, CANVAS_W, type ActiveTransition, type Fit, type Layer, type Scene, type TextLayer } from './types';
 
@@ -138,7 +137,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, placeholders: boolea
       break;
     }
     case 'game':
-      if (draw) (l.game === 'cards' ? drawCards : drawPaint)(ctx, l);
+      if (draw) drawCards(ctx, l);
       break;
     case 'plugin': {
       const frame = pluginFrame(l.id);

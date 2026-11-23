@@ -190,17 +190,9 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
     case 'game':
       return (
         <>
-          <Field label="Game">
-            <select value={layer.game} onChange={(e) => set({ game: e.target.value as 'paint' | 'cards' })}>
-              <option value="cards">Fan Cards</option>
-              <option value="paint">Paint Clash</option>
-            </select>
-          </Field>
           <label className="check"><input type="checkbox" checked={!!layer.background} onChange={(e) => set({ background: e.target.checked ? '#0d1022' : '' })} /> Background</label>
           {!!layer.background && <Field label="Background color"><input type="color" value={layer.background.slice(0, 7)} onChange={(e) => set({ background: e.target.value })} /></Field>}
-          <p className="hint">{layer.game === 'cards'
-            ? 'Run it from the Games panel. Each viewer’s first message prints their trading card; typing “card” prints another (with a cooldown).'
-            : 'Run it from the Games panel. Viewers join by sending any emoji in chat; chatting again boosts their ball.'}</p>
+          <p className="hint">Run it from the Games panel. Each viewer’s first message prints their trading card; typing “card” prints another (with a cooldown).</p>
         </>
       );
     case 'camera': {

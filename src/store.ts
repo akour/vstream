@@ -12,7 +12,7 @@ export interface State {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-const NAMES: Record<LayerType, string> = { camera: 'Camera', screen: 'Screen', image: 'Image', text: 'Text', plugin: 'Plugin', media: 'Media', game: 'Paint Clash' };
+const NAMES: Record<LayerType, string> = { camera: 'Camera', screen: 'Screen', image: 'Image', text: 'Text', plugin: 'Plugin', media: 'Media', game: 'Fan Cards' };
 
 function defaultProject(): Project {
   const scene: Scene = {
@@ -97,7 +97,7 @@ export function makeLayer(type: LayerType): Layer {
     case 'media':
       return { ...base, type, x: 0, y: 656, w: CANVAS_W, h: 608, url: '', file: '', fit: 'contain', loop: true };
     case 'game':
-      return { ...base, type, x: 0, y: 0, w: CANVAS_W, h: CANVAS_H, game: 'paint', background: '#0d1022' };
+      return { ...base, type, x: 0, y: 0, w: CANVAS_W, h: CANVAS_H, game: 'cards', background: '' };
   }
 }
 

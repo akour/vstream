@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { onPaintFrame, onPaintGrid, onPaintState, paintState } from './paint';
 import { onCardsState, type CardsState } from './cards';
 
 /** Live game state + chat feed from the backend (/ws/events?role=studio). */
@@ -83,7 +82,6 @@ export interface StatsState {
 export interface ChatMsg { id: string; author: string; text: string; at: number; source: string }
 
 let trivia: TriviaState | null = null;
-let paint: ReturnType<typeof paintState> = null;
 let cards: CardsState | null = null;
 let youtube: YoutubeStatus | null = null;
 let chat: ChatMsg[] = [];
@@ -95,7 +93,6 @@ const notify = () => listeners.forEach((l) => l());
 const sub = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
 export const useTrivia = () => useSyncExternalStore(sub, () => trivia);
-export const usePaint = () => useSyncExternalStore(sub, () => paint);
 export const useCards = () => useSyncExternalStore(sub, () => cards);
 export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
@@ -113,15 +110,9 @@ function connect() {
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    // Paint Clash frames arrive 30×/s: hand them to the renderer without re-rendering React.
-    if (msg.type === 'pf') return onPaintFrame(msg);
-    if (msg.type === 'pg') return onPaintGrid(msg.grid);
     if (msg.type === 'cards') {
       onCardsState(msg.state);
       cards = msg.state;
-    } else if (msg.type === 'paint') {
-      onPaintState(msg.state);
-      paint = msg.state;
     } else if (msg.type === 'trivia') {
       trivia = msg.state;
       offset = msg.state.serverNow - Date.now();

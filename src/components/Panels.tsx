@@ -80,7 +80,6 @@ export function SourcesPanel() {
             <button key={t} onClick={() => add(t)}><span className="ico">{ICONS[t]}</span>{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
           <button onClick={() => add('game', CARD_MACHINE)}><span className="ico">⭐</span>Fan Cards (game)</button>
-          <button onClick={() => add('game')}><span className="ico">{ICONS.game}</span>Paint Clash (game)</button>
         </div>
       )}
       {top.length === 0 && <p className="empty">No sources yet. Press ＋ to add a camera, screen, image, text or plugin.</p>}

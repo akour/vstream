@@ -11,12 +11,14 @@ import { createPluginHost } from './plugins.mjs';
 import { mountGames } from './games/routes.mjs';
 import { MEDIA_DIR, createMediaHost } from './media.mjs';
 import { versionStatus } from './version.mjs';
+import { cleanUpData } from './cleanup.mjs';
 
 const DEV = process.argv.includes('--dev');
 const HOST = '127.0.0.1'; // local only: never exposed to the network
 const PORT = Number(process.env.PORT) || 4400;
 
 await ensureDirs();
+await cleanUpData().catch((e) => console.error('[cleanup]', e.message));
 const app = express();
 const server = http.createServer(app);
 let games; // set below; the output needs YouTube for its address and broadcast

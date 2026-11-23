@@ -90,7 +90,7 @@ export interface MediaLayer extends LayerBase {
 /** A chat game drawn by the studio itself (smooth at full frame rate, no headless browser). */
 export interface GameLayer extends LayerBase {
   type: 'game';
-  game: 'paint' | 'cards';
+  game: 'cards';
   /** Background color ('' = transparent, e.g. the card machine over your camera). */
   background: string;
 }
