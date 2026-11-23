@@ -15,6 +15,8 @@ SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 "$DECK")
 echo "Sending vStream $(git -C "$REPO" describe --tags --always) to $DECK"
 # Only tracked files (no node_modules, build output or data). .git goes too, so the Deck knows its version.
 (cd "$REPO" && { git ls-files; find .git -type f; } | tar -czf - -T -) | "${SSH[@]}" 'mkdir -p ~/vstream && tar -xzf - -C ~/vstream'
+# Remove source files that were deleted here (they would still be built on the Deck).
+git -C "$REPO" ls-files | sort | "${SSH[@]}" 'cd ~/vstream && sort > /tmp/vstream-keep && find src server plugins desktop -type f 2>/dev/null | sort | comm -23 - /tmp/vstream-keep | while read -r f; do rm -f -- "$f" && echo "removed $f"; done; rm -f /tmp/vstream-keep'
 
 if [ "${1:-}" = "--copy-data" ]; then
   echo "Copying your vStream data (files already on the Deck are kept)"
