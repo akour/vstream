@@ -20,6 +20,6 @@ Extra hours about $0.30/hour. A small free tier (2–3 h/month, watermark) may c
 
 ## Assumptions to confirm
 
-- About 3 server CPUs per live stream, on a provider with included traffic (Hetzner-like). On AWS, traffic alone would add about $0.30/hour.
+- A cheap 4 vCPU server without a GPU runs one stream at 30 fps using about 2 vCPUs (laptop simulation, v0.11.1), on a provider with included traffic (Hetzner/OVH/Contabo-like; Vultr/DigitalOcean cost more). On AWS, traffic alone would add about $0.30/hour.
 - Competitors per month: Restream $19/$49, Streamlabs Ultra $27, StreamYard $45/$89, Ecamm $40.
 - A real cloud test should confirm the CPU per stream before prices are final.

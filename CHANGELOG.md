@@ -10,6 +10,10 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.11.1 — Draws at the stream's size (2026-11-24)
+- The program is drawn straight at the stream's resolution (720×1280 for 720p) instead of 1080×1920 and then scaled down: less than half the drawing work. 1080p streams still draw at full size.
+- On a simulated 4 vCPU cloud server without a GPU: 30.1 fps with 2.9 % held frames, up from 26.7 fps and 13 %. Streaming no longer needs a GPU.
+
 ## 0.11.0 — Lighter windows (2026-11-24)
 - An open studio window now uses about 0.25–0.75 GB per hour instead of 2.1 GB:
   - **previews** are WebP, about 200 KB/s with video and 60 KB/s for still scenes (was ~350 KB/s);

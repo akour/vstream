@@ -23,10 +23,24 @@ import { CANVAS_H, CANVAS_W, FPS } from './types';
  * the live output.
  */
 
+/**
+ * The program is drawn at the stream's resolution: scenes are laid out on the
+ * 1080×1920 canvas, but a 720p stream is drawn straight at 720×1280 (2/3 scale),
+ * which is less than half the drawing work. That matters most on servers
+ * without a GPU, where all drawing is done by one CPU core.
+ */
 export const programCanvas = document.createElement('canvas');
-programCanvas.width = CANVAS_W;
-programCanvas.height = CANVAS_H;
 const programCtx = programCanvas.getContext('2d', { alpha: false })!;
+let programScale = 0;
+/** Output height (1280 = 720p, 1920 = 1080p): sizes the program canvas to match. */
+export function setProgramHeight(height: number) {
+  const scale = Math.min(1, height / CANVAS_H);
+  if (scale === programScale) return;
+  programScale = scale;
+  programCanvas.width = Math.round((CANVAS_W * scale) / 2) * 2;
+  programCanvas.height = Math.round(CANVAS_H * scale);
+}
+setProgramHeight(1280); // 720p unless a 1080p stream asks for more
 
 const frameListeners = new Set<() => void>();
 /** Called after every finished program frame (used by the stream output). */
@@ -127,9 +141,11 @@ function tick() {
     ? { transition: { t: transition, from: findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
     : { scene: live };
 
+  programCtx.setTransform(programScale, 0, 0, programScale, 0, 0);
   renderFrame(programCtx, { ...programOpts, placeholders: false });
   const hl = activeHighlight();
   if (hl) drawHighlight(programCtx, hl);
+  programCtx.setTransform(1, 0, 0, 1, 0, 0);
   frameListeners.forEach((fn) => fn());
   updateAudioRouting(now);
 

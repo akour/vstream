@@ -25,7 +25,11 @@ What this means for the website:
 - **Per stream, plan on about 2 CPU threads plus a GPU share.** On a server with a GPU, many
   streams can share one card. The GPU work is light (drawing 2D layers); the heavy parts are
   decoding media layers and the software H.264 encode, both CPU work.
-- **A CPU-only server is limited by single-core speed.** The engine page draws on one core.
+- **A CPU-only server works since v0.11.1** (the program is drawn at the stream's 720p instead of
+  1080p). Simulated on the laptop limited to 4 vCPUs (2 cores + SMT, like a cloud "4 vCPU" plan),
+  GPU off, real scene with a YouTube video: **30.1 fps, 2.9 % held, 2.0 of 4 vCPUs**. Before the
+  change: 26.7 fps, 13 % held, with one core maxed by drawing.
+- **(Before v0.11.1) A CPU-only server was limited by single-core speed.** The engine page draws on one core.
   Without a GPU, the Deck's 2.4–3.5 GHz Zen 2 cores fall short of 30 fps (27 fps). A fast
   modern server core would likely make it. That needs testing on the actual server type before
   pricing.

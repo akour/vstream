@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { attachMic, audioRenders, captureStreamMix, detachMic, startAudio } from './audio';
 import { onControl, sendControl } from './control';
-import { onProgramFrame, programCanvas } from './engine';
+import { onProgramFrame, programCanvas, setProgramHeight } from './engine';
 import { startMicSender, stopMicSender } from './micSender';
 import { isControl } from './mode';
 import { FPS } from './types';
@@ -34,6 +34,7 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
   outputPerf.sent = 0;
   outputPerf.dropped = 0;
   const w = Math.round((height * 9) / 16 / 2) * 2;
+  setProgramHeight(height); // draw the program at the stream's size: no extra scaling step
   const scaled = document.createElement('canvas');
   scaled.width = w;
   scaled.height = height;
@@ -75,11 +76,12 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
       outputPerf.dropped++;
       return;
     }
-    sctx.drawImage(programCanvas, 0, 0, w, height);
+    const direct = programCanvas.width === w && programCanvas.height === height;
+    if (!direct) sctx.drawImage(programCanvas, 0, 0, w, height);
     const keyFrame = forceKey || slot - lastKey >= FPS * 2;
     forceKey = false;
     if (keyFrame) lastKey = slot;
-    const frame = new VideoFrame(scaled, { timestamp: Math.round((slot * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
+    const frame = new VideoFrame(direct ? programCanvas : scaled, { timestamp: Math.round((slot * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
     enc.encode(frame, { keyFrame });
     frame.close();
     outputPerf.sent++;
