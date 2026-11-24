@@ -10,6 +10,15 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.11.0 — Lighter windows (2026-11-24)
+- An open studio window now uses about 0.25–0.75 GB per hour instead of 2.1 GB:
+  - **previews** are WebP, about 200 KB/s with video and 60 KB/s for still scenes (was ~350 KB/s);
+  - while the window is **hidden or minimized**, a preview every 2 seconds (about 8 KB/s);
+  - **monitor audio** is Opus, and only sent while a source is set to be monitored (was ~200 KB/s raw, always);
+  - the **microphone** goes up as Opus, about 11 KB/s (was ~188 KB/s raw).
+- Older windows keep working until they're reloaded. The engine still accepts the raw microphone, though they won't play the compressed monitor audio.
+- docs/cost-per-stream-hour.md has the new numbers and where the CPU goes: decoding media layers costs most; the recording path is only about 0.5 thread.
+
 ## 0.10.0 — Studio and engine, updated separately (2026-11-24)
 - vStream is now **two services**, like Deck Studio's dashboard and media engine:
   - the **studio** (the page, scenes, settings, YouTube, chat, games, stats);

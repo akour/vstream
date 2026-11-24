@@ -1,8 +1,9 @@
-import { TAG_MIC, sendControlBinary } from './control';
+import { TAG_MIC, TAG_MIC_OPUS, sendControlBinary } from './control';
+import { createOpusEncoder, opusSupported } from './opus';
 
 /**
  * Studio window (control mode): captures this computer's microphone and sends
- * it to the engine as 16-bit stereo PCM, 48 kHz, in 40 ms chunks.
+ * it to the engine as Opus (or, without WebCodecs, 16-bit stereo PCM, 48 kHz, in 40 ms chunks).
  */
 
 const WORKLET = `
@@ -47,12 +48,14 @@ export async function startMicSender(deviceId: string): Promise<string> {
   const sink = ctx.createGain();
   sink.gain.value = 0;
   src.connect(cap).connect(sink).connect(ctx.destination);
-  cap.port.onmessage = (e) => sendControlBinary(TAG_MIC, e.data as ArrayBuffer, 256 * 1024);
+  const enc = (await opusSupported()) ? createOpusEncoder((pkt) => sendControlBinary(TAG_MIC_OPUS, pkt, 256 * 1024)) : null;
+  cap.port.onmessage = (e) => (enc ? enc.push(e.data as ArrayBuffer) : sendControlBinary(TAG_MIC, e.data as ArrayBuffer, 256 * 1024));
   ctx.resume().catch(() => {});
   running = {
     deviceId,
     stop: () => {
       cap.port.onmessage = null;
+      enc?.close();
       stream.getTracks().forEach((t) => t.stop());
       ctx.close().catch(() => {});
     },

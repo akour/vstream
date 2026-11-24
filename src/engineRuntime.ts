@@ -1,10 +1,11 @@
-import { allChannelLevels, captureMonitorMix, pushRemoteMic, startAudio } from './audio';
+import { allChannelLevels, audioSettings, captureMonitorMix, pushRemoteMic, startAudio } from './audio';
 import './games'; // game state (cards, highlights) for drawing
-import { TAG_EDIT, TAG_MIC, TAG_MONITOR, TAG_PROGRAM, TAG_THUMB, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
+import { TAG_EDIT, TAG_MIC, TAG_MIC_OPUS, TAG_MONITOR, TAG_MONITOR_OPUS, TAG_PROGRAM, TAG_THUMB, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
 import { programCanvas, setEngineIdle } from './engine';
 import { allMediaStatuses, reloadMedia, setMediaPaused, startMediaSync } from './mediaSources';
 import { BUSY_STATES, onOutputStatus, outputStatusNow, rejoinIfLive, startOutput, stopOutput } from './output';
 import { allPluginStatuses, reloadPlugin, setPluginsPaused, startPluginSync } from './plugins';
+import { createOpusDecoder, createOpusEncoder, opusSupported, type OpusDecoderHandle } from './opus';
 import { renderFrame } from './renderer';
 import { findScene, getState, loadProject, setState } from './store';
 
@@ -16,9 +17,14 @@ import { findScene, getState, loadProject, setState } from './store';
 
 const PREVIEW_W = 360;
 const PREVIEW_H = 640;
-const PREVIEW_MS = 100; // 10 pictures a second for the studio windows
+const PREVIEW_MS = 100; // 10 pictures a second for the studio windows…
+const PREVIEW_HIDDEN_MS = 2000; // …and one every 2 s while none of them is on screen
+const PREVIEW_QUALITY = 0.6;
+const PREVIEW_TYPE = 'image/webp'; // about a third smaller than JPEG at the same look
 
 let watchers = 0;
+let visibleWatchers = 0; // windows on screen (not minimized or in a background tab)
+let lastPreview = 0;
 
 let settled = false; // don't idle before a running stream had the chance to be picked up again
 function updateIdle() {
@@ -42,12 +48,15 @@ let encoding = false;
 
 async function sendPreviews() {
   if (encoding || watchers === 0) return;
+  const now = performance.now();
+  if (now - lastPreview < (visibleWatchers > 0 ? PREVIEW_MS : PREVIEW_HIDDEN_MS) - 5) return;
+  lastPreview = now;
   encoding = true;
   try {
     const { project, transition } = getState();
     program.ctx.drawImage(programCanvas, 0, 0, PREVIEW_W, PREVIEW_H);
     const jobs: Promise<void>[] = [
-      program.c.convertToBlob({ type: 'image/jpeg', quality: 0.72 }).then(async (b) => { sendControlBinary(TAG_PROGRAM, await b.arrayBuffer(), 512 * 1024); }),
+      program.c.convertToBlob({ type: PREVIEW_TYPE, quality: PREVIEW_QUALITY }).then(async (b) => { sendControlBinary(TAG_PROGRAM, await b.arrayBuffer(), 512 * 1024); }),
     ];
     // The scene a window is editing, when it isn't the one on air.
     const editSceneId = getState().targetSceneId;
@@ -57,7 +66,7 @@ async function sendPreviews() {
         edit.ctx.setTransform(PREVIEW_W / 1080, 0, 0, PREVIEW_H / 1920, 0, 0);
         renderFrame(edit.ctx as unknown as CanvasRenderingContext2D, { scene, placeholders: true });
         edit.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        jobs.push(edit.c.convertToBlob({ type: 'image/jpeg', quality: 0.72 }).then(async (b) => { sendControlBinary(TAG_EDIT, await b.arrayBuffer(), 512 * 1024); }));
+        jobs.push(edit.c.convertToBlob({ type: PREVIEW_TYPE, quality: PREVIEW_QUALITY }).then(async (b) => { sendControlBinary(TAG_EDIT, await b.arrayBuffer(), 512 * 1024); }));
       }
     }
     await Promise.all(jobs);
@@ -93,17 +102,32 @@ async function sendThumbs() {
   }
 }
 
+/** Is any source on screen set to be monitored (heard on the windows' speakers)? */
+function anyMonitored() {
+  const { project: p } = getState();
+  const shown = new Set([p.liveSceneId, p.studioMode ? p.previewSceneId : '']);
+  return p.scenes.some((sc) => shown.has(sc.id) && sc.layers.some((l) => (l.type === 'plugin' || l.type === 'media') && l.visible && audioSettings(l).monitor !== 'off'));
+}
+
+/** The monitor mix goes to the windows only while someone watches and something is monitored; as Opus when possible. */
 let stopMonitor: (() => void) | null = null;
-function syncMonitor() {
-  if (watchers > 0 && !stopMonitor) {
+async function syncMonitor() {
+  const want = watchers > 0 && anyMonitored();
+  if (want && !stopMonitor) {
     try {
-      stopMonitor = captureMonitorMix((pcm) => sendControlBinary(TAG_MONITOR, pcm, 256 * 1024));
+      const opus = await opusSupported();
+      if (stopMonitor) return;
+      const enc = opus ? createOpusEncoder((pkt) => sendControlBinary(TAG_MONITOR_OPUS, pkt, 256 * 1024)) : null;
+      const stop = captureMonitorMix((pcm) => (enc ? enc.push(pcm) : sendControlBinary(TAG_MONITOR, pcm, 256 * 1024)));
+      stopMonitor = () => { stop(); enc?.close(); };
     } catch { /* audio not started yet: retried on the next change */ }
-  } else if (watchers === 0 && stopMonitor) {
+  } else if (!want && stopMonitor) {
     stopMonitor();
     stopMonitor = null;
   }
 }
+
+let micDecoder: OpusDecoderHandle | null = null;
 
 export async function runEngine() {
   document.title = 'vStream engine';
@@ -139,13 +163,18 @@ export async function runEngine() {
         break;
       case 'watchers':
         watchers = msg.n || 0;
+        visibleWatchers = msg.visible ?? watchers;
         updateIdle();
-        syncMonitor();
+        void syncMonitor();
         break;
     }
   });
   onControlBinary((tag, data) => {
     if (tag === TAG_MIC) pushRemoteMic(data.slice().buffer);
+    else if (tag === TAG_MIC_OPUS) {
+      micDecoder ??= createOpusDecoder((pcm) => pushRemoteMic(pcm));
+      micDecoder.push(data.slice());
+    }
   });
   onControlOpen(() => {
     sendControl({ type: 'status', status: outputStatusNow() });
@@ -158,14 +187,19 @@ export async function runEngine() {
   connectControl();
 
   setInterval(() => void sendPreviews(), PREVIEW_MS);
-  setInterval(() => void sendThumbs(), 1500);
+  let lastThumbs = 0;
+  setInterval(() => {
+    if (performance.now() - lastThumbs < (visibleWatchers > 0 ? 1500 : 10_000) - 5) return;
+    lastThumbs = performance.now();
+    void sendThumbs();
+  }, 500);
   setInterval(() => {
     if (watchers === 0) return;
     sendControl({ type: 'levels', levels: allChannelLevels(), channels: Object.keys(allChannelLevels()) });
   }, 100);
   setInterval(() => {
     sendControl({ type: 'sources', plugins: allPluginStatuses(), media: allMediaStatuses() });
-    syncMonitor();
+    void syncMonitor();
   }, 1000);
 
   // A stream that was running before the backend restarted: pick it up again.

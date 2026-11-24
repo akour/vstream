@@ -15,7 +15,9 @@ import { ENGINE_TOKEN, isEngine } from './mode';
 export const TAG_MIC = 0x4d; // 'M'
 export const TAG_PROGRAM = 0x50; // 'P'
 export const TAG_EDIT = 0x45; // 'E'
-export const TAG_MONITOR = 0x41; // 'A': the engine's monitor mix, for this computer's speakers
+export const TAG_MONITOR = 0x41; // 'A': the engine's monitor mix, for this computer's speakers (raw PCM)
+export const TAG_MONITOR_OPUS = 0x4f; // 'O': the same, as Opus packets
+export const TAG_MIC_OPUS = 0x6d; // 'm': the microphone as Opus packets ('M' is raw PCM)
 export const TAG_THUMB = 0x54; // 'T' + id length (1 byte) + scene id + JPEG: a scene thumbnail
 
 type Handler = (msg: any) => void;

@@ -41,8 +41,10 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     info = { ...info, ...next };
     for (const ws of controls) sendJson(ws, { type: 'engine', ...info });
   }
+  const visible = new Map(); // window → on screen?
   function sendWatchers() {
-    if (engineWs) sendJson(engineWs, { type: 'watchers', n: controls.size });
+    const shown = [...controls].filter((ws) => visible.get(ws) !== false).length;
+    if (engineWs) sendJson(engineWs, { type: 'watchers', n: controls.size, visible: shown });
   }
 
   async function launch() {
@@ -163,12 +165,17 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
         return;
       }
       const text = String(data);
+      if (text.startsWith('{"type":"view"')) {
+        try { visible.set(ws, JSON.parse(text).visible !== false); } catch { /* ignore */ }
+        return sendWatchers();
+      }
       if (!/^\{"type":"(state|start|stop|cmd)"/.test(text)) return;
       engineWs.send(text);
       if (text.startsWith('{"type":"stop"')) onStopRequested?.();
     });
     ws.on('close', () => {
       controls.delete(ws);
+      visible.delete(ws);
       sendWatchers();
     });
     ws.on('error', () => {});

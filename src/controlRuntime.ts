@@ -1,5 +1,6 @@
 import { playRemoteMonitor } from './audio';
-import { TAG_MONITOR, connectControl, onControlBinary, onControlOpen, sendControl } from './control';
+import { TAG_MONITOR, TAG_MONITOR_OPUS, connectControl, onControlBinary, onControlOpen, sendControl } from './control';
+import { createOpusDecoder, type OpusDecoderHandle } from './opus';
 import { wireControlOutput } from './output';
 import { startRemote } from './remote';
 import { getState, subscribe } from './store';
@@ -36,11 +37,20 @@ export function runControl() {
       send();
     } else timer ??= window.setTimeout(send, 33);
   });
+  // Previews come 10 times a second while this window is on screen, rarely while it isn't.
+  const sendView = () => sendControl({ type: 'view', visible: document.visibilityState === 'visible' });
+  document.addEventListener('visibilitychange', sendView);
   onControlOpen(() => {
     if (getState().loaded) send();
+    sendView();
   });
+  let monitor: OpusDecoderHandle | null = null;
   onControlBinary((tag, data) => {
     if (tag === TAG_MONITOR) playRemoteMonitor(data.slice().buffer);
+    else if (tag === TAG_MONITOR_OPUS) {
+      monitor ??= createOpusDecoder((pcm) => playRemoteMonitor(pcm));
+      monitor.push(data.slice());
+    }
   });
   connectControl();
 }

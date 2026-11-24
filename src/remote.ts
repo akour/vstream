@@ -40,7 +40,7 @@ export function startRemote() {
     }
     if (tag !== TAG_PROGRAM && tag !== TAG_EDIT) return;
     const seq = (pending[tag] = (pending[tag] ?? 0) + 1);
-    createImageBitmap(new Blob([data.slice()], { type: 'image/jpeg' }))
+    createImageBitmap(new Blob([data.slice()])) // WebP or JPEG: the decoder reads the format from the data
       .then((bmp) => {
         if (seq !== pending[tag]) return bmp.close(); // a newer picture already arrived
         const kind = tag === TAG_PROGRAM ? 'program' : 'edit';

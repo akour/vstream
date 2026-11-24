@@ -23,33 +23,37 @@ idles at about 0.1 thread.
 
 What this means for the website:
 - **Per stream, plan on about 2 CPU threads plus a GPU share.** On a server with a GPU, many
-  streams can share one card. The GPU work is light (drawing 2D layers), and the heavy part
-  is the software H.264 encode, which is CPU work.
+  streams can share one card. The GPU work is light (drawing 2D layers); the heavy parts are
+  decoding media layers and the software H.264 encode, both CPU work.
 - **A CPU-only server is limited by single-core speed.** The engine page draws on one core.
   Without a GPU, the Deck's 2.4–3.5 GHz Zen 2 cores fall short of 30 fps (27 fps). A fast
   modern server core would likely make it. That needs testing on the actual server type before
   pricing.
-- **Next saving to try:** skip the browser's software H.264 encode and send raw frames to
-  FFmpeg's hardware encoder. The encode is likely the largest part of the engine page's
-  1.1 threads (not yet profiled with the GPU on).
+- **Where the CPU goes** (laptop, profiled per thread, v0.10): decoding a media layer's video is
+  the biggest single item (~0.35–0.4 thread for a 720p60 YouTube video); the whole recording path
+  (browser H.264 encode + FFmpeg) is only ~0.5 thread. Sending raw frames to FFmpeg's hardware
+  encoder would save at most ~0.3, so it isn't worth its risk yet.
 
 ## Network (per streaming hour)
 
-| Flow | Rate | Per hour |
-|---|---|---|
-| Stream to YouTube (6000 kbps video + audio) | ~6.2 Mbit/s | ~2.8 GB out |
-| Studio window: preview pictures (10 fps JPEG, ~39 KB each) | ~390 KB/s | ~1.4 GB out |
-| Studio window: monitor audio (raw PCM, 48 kHz stereo) | ~188 KB/s | ~0.7 GB out |
-| Each Twitch/YouTube media layer playing | ~2.5–4 Mbit/s | ~1.1–1.8 GB in |
+Since v0.11.0 (measured on the laptop with the same scenes, the YouTube video layer playing):
 
-On a hosted service, the preview and monitor audio go out to the subscriber's browser and count
-as paid egress: about 2.1 GB/hour per open window, close to the stream itself. Cheap wins before
-launch: compress monitor audio (Opus, ~0.05 GB/h instead of 0.7) and send fewer or smaller preview
-pictures when the window is in the background.
+| Flow | Before (v0.10) | Now | Per hour now |
+|---|---|---|---|
+| Stream to YouTube (6000 kbps video + audio) | ~6.2 Mbit/s | same | ~2.8 GB out |
+| Window: preview pictures, window on screen | ~350–390 KB/s (JPEG) | ~200 KB/s with video, ~60 KB/s for still scenes (WebP) | ~0.2–0.7 GB out |
+| Window: preview pictures, window hidden or minimized | same as on screen | ~8 KB/s (one picture every 2 s) | ~0.03 GB out |
+| Window: monitor audio | ~190–210 KB/s raw, always | Opus, only when a source is monitored: ~12 KB/s with sound, ~0 for silence | ≤0.04 GB out |
+| Window → engine: microphone | ~188 KB/s raw | ~11 KB/s Opus | ~0.04 GB in |
+| Each Twitch/YouTube media layer playing | ~2.5–4 Mbit/s | same | ~1.1–1.8 GB in |
+
+An open window now costs about 0.25–0.75 GB/hour instead of 2.1 GB. WebP previews take ~22 ms per
+picture to encode instead of ~9 ms for JPEG (about +0.13 CPU thread at 10 pictures a second, only
+while a window is on screen), a fair trade when the engine runs in the cloud and pays for traffic.
 
 ## Cost formula
 
 Per streaming hour ≈ (2 CPU threads × price per vCPU-hour) + (GPU share, if any)
-+ (2.8 GB + 2.1 GB per open window) × egress price per GB + (1.5 GB per media layer) × ingress price.
++ (2.8 GB + ~0.5 GB per open window) × egress price per GB + (1.5 GB per media layer) × ingress price.
 
 Prices are not filled in here; they depend on the provider chosen.
