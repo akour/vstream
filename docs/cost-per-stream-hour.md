@@ -29,6 +29,17 @@ What this means for the website:
   1080p). Simulated on the laptop limited to 4 vCPUs (2 cores + SMT, like a cloud "4 vCPU" plan),
   GPU off, real scene with a YouTube video: **30.1 fps, 2.9 % held, 2.0 of 4 vCPUs**. Before the
   change: 26.7 fps, 13 % held, with one core maxed by drawing.
+- **By resolution, CPU-only** (laptop simulation, v0.11.1, GPU off, software x264 in FFmpeg, real
+  scene with a YouTube video, 40 s each):
+
+  | Stream | Server | Result | vCPUs used |
+  |---|---|---|---|
+  | 720p, 6 Mbps | 4 vCPU | 30 fps, 2.7 % held | 2.3 |
+  | 1080p, 8 Mbps | 4 vCPU | 30 fps, 5–6 % held (tight) | 3.2 |
+  | 1080p, 8 Mbps | 8 vCPU | 30 fps, 2.4 % held | 3.3 |
+
+  So plan ~2.3 vCPU per 720p stream and ~3.3 per 1080p stream (an 8 vCPU server: 3 × 720p or
+  2 × 1080p). 4K would need GPU servers with hardware encoding and a different frame path.
 - **(Before v0.11.1) A CPU-only server was limited by single-core speed.** The engine page draws on one core.
   Without a GPU, the Deck's 2.4–3.5 GHz Zen 2 cores fall short of 30 fps (27 fps). A fast
   modern server core would likely make it. That needs testing on the actual server type before
