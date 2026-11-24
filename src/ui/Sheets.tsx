@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ACCENTS, setAppearance, useAppearance } from './appearance';
 import { useEngineInfo } from '../control';
 import { renderPerf } from '../engine';
 import { gameApi, useCards, useStats, useTrivia, useYoutube, type YoutubeStatus } from '../games';
@@ -265,9 +266,28 @@ function SettingsSheet() {
           </Field>
         )}
       </section>
+      <AppearanceSection />
       <section className="set-sec"><button className="btn sm" onClick={() => openSheet('shortcuts')}><Icon n="kbd" s={15} />Keyboard shortcuts</button></section>
       {err && <p className="field-err">{err}</p>}
     </Sheet>
+  );
+}
+
+function AppearanceSection() {
+  const a = useAppearance();
+  return (
+    <section className="set-sec">
+      <h3>Appearance</h3>
+      <div className="opt-row"><span>Theme</span><Seg size="sm" value={a.theme} label="Theme" onChange={(theme) => setAppearance({ theme })} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'System']]} /></div>
+      <div className="opt-row"><span>Accent</span>
+        <div className="swatches" role="radiogroup" aria-label="Accent color">
+          {ACCENTS.map(([c, name]) => <button key={c} type="button" role="radio" aria-checked={a.accent.toLowerCase() === c.toLowerCase()} aria-label={name} title={name} className={`sw${a.accent.toLowerCase() === c.toLowerCase() ? ' on' : ''}`} style={{ background: c }} onClick={() => setAppearance({ accent: c })} />)}
+          <label className="sw custom" title="Any color"><input type="color" value={a.accent} onChange={(e) => setAppearance({ accent: e.target.value })} aria-label="Any accent color" /></label>
+        </div>
+      </div>
+      <div className="opt-row"><span>Size</span><Seg size="sm" value={a.size} label="Size" onChange={(size) => setAppearance({ size })} options={[['compact', 'Compact'], ['normal', 'Normal'], ['large', 'Large']]} /></div>
+      <p className="field-h">Saved on this computer. It changes only how vStream looks here, never the stream.</p>
+    </section>
   );
 }
 

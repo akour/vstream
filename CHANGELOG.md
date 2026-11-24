@@ -10,6 +10,10 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.12.0 — Appearance (2026-11-24)
+- **Settings → Appearance**: Theme (Dark, Light or System), Accent color (six presets or any color) and Size (Compact, Normal, Large).
+- Saved on each computer, so the laptop and a phone can look different. It never changes the stream.
+
 ## 0.11.4 — Studio mode that waits for Transition (2026-11-24)
 - Fix: in studio mode, editing the scene that's on air went live immediately. Program now shows a frozen copy of what's on air, so edits in Preview (even of the same scene) stay off air until you press Transition, like OBS.
 - Transition is enabled whenever Preview has something new, including edits to the scene already on air (it used to be disabled when Preview and Program were the same scene).

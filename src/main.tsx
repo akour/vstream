@@ -8,6 +8,7 @@ import { runEngine } from './engineRuntime';
 import { outputPerf } from './output';
 import * as mediaSources from './mediaSources';
 import { detectMode } from './mode';
+import { startAppearance } from './ui/appearance';
 import * as plugins from './plugins';
 import { actions, getState, loadProject } from './store';
 import './styles.css';
@@ -41,6 +42,7 @@ void detectMode().then((mode) => {
     } else {
       runControl();
     }
+    startAppearance();
     audio.enableAudioOnFirstGesture();
     createRoot(document.getElementById('root')!).render(
       <StrictMode>

@@ -1,6 +1,7 @@
 :root {
   /* Layout: a broadcast desk. Scenes rail · 9:16 stage · context panel; phones get the stage on top and a tab bar.
-     One deliberate dark theme: it's a video control room people sit in for hours. */
+     Dark by default (a control room people sit in for hours); Settings → Appearance offers light,
+     an accent color and a size (see src/ui/appearance.ts). */
   --bg: #090C11; --panel: #0F131A; --raised: #161B24; --sunken: #0A0D13; --hover: #1C2230;
   --line: #212835; --line-strong: #2E3646;
   --text: #E8ECF2; --text-2: #A3ACBB; --text-3: #6A7487;
@@ -17,6 +18,19 @@
   --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }
+:root[data-theme="light"] {
+  --bg: #F3F4F7; --panel: #FFFFFF; --raised: #EDEFF3; --sunken: #F7F8FA; --hover: #E5E8EE;
+  --line: #DCE0E7; --line-strong: #C6CCD6;
+  --text: #141821; --text-2: #4A5263; --text-3: #7A8395;
+  --next: #13A06F; --next-soft: rgba(19, 160, 111, .13);
+  --warn: #D6731B; --warn-soft: rgba(214, 115, 27, .12);
+  --info: #3D6BE0; --info-soft: rgba(61, 107, 224, .12);
+  --scrim: rgba(20, 24, 33, .38); --shadow: 0 24px 70px -24px rgba(20, 24, 33, .35);
+  color-scheme: light;
+}
+/* Size: the whole window scales (stage pictures and drag handles follow). */
+:root[data-size="compact"] #root { zoom: .9; }
+:root[data-size="large"] #root { zoom: 1.1; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--f-body); -webkit-font-smoothing: antialiased; overflow: hidden; }
