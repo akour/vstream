@@ -10,6 +10,17 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.14.0 — Website look (2026-11-24)
+
+- The studio now looks like the vStream website:
+  - broadcast colors: amber for Go live and Transition, tally red for on air, green for Preview;
+  - condensed capitals for headings, scene names and the brand; mono for labels, tags and readouts;
+  - the monitors sit on a black stage card with crisp red and green outlines (no glow);
+  - a bigger, bolder Transition button.
+- Light theme matches the website page: light grey panels, with the monitors still on a black stage.
+- The default amber is the website's amber; windows that kept the old default switch to it by themselves.
+- Fix: the "Fan Cards" tab no longer wraps onto two lines, and the audio strip fits without a scrollbar.
+
 ## 0.13.0 — Which Came First? (2026-11-24)
 
 - New game: two things side by side (Sharks or Dinosaurs?), chat votes 1 or 2.

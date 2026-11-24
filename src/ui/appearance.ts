@@ -9,13 +9,18 @@ export type Size = 'compact' | 'normal' | 'large';
 export interface Appearance { theme: Theme; accent: string; size: Size }
 
 export const ACCENTS: [string, string][] = [
-  ['#F5B544', 'Amber'], ['#5B8CFF', 'Blue'], ['#35D49A', 'Green'], ['#A97BFF', 'Purple'], ['#FF5FA2', 'Pink'], ['#2EC4D6', 'Teal'],
+  ['#FFB01F', 'Amber'], ['#5B8CFF', 'Blue'], ['#35D49A', 'Green'], ['#A97BFF', 'Purple'], ['#FF5FA2', 'Pink'], ['#2EC4D6', 'Teal'],
 ];
 const KEY = 'vss.appearance';
 const DEFAULT: Appearance = { theme: 'dark', accent: ACCENTS[0][0], size: 'normal' };
 
+const OLD_AMBER = '#f5b544'; // the default before the website-matched look; follow the new amber
+
 function load(): Appearance {
-  try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT; }
+  try {
+    const a: Appearance = { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    return a.accent.toLowerCase() === OLD_AMBER ? { ...a, accent: DEFAULT.accent } : a;
+  } catch { return DEFAULT; }
 }
 let current = load();
 const listeners = new Set<() => void>();
