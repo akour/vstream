@@ -3,42 +3,86 @@
 <head>
 <meta charset="utf-8" />
 <style>
-  :root { --u: min(1vw, 0.82vh); --accent: #6d8bff; --ok: #22c55e; --bad: #ef4444; --card: rgba(12, 15, 30, 0.88); --line: rgba(255,255,255,0.12); }
+  /* Game-show look: a solid navy board, one colour per answer, a big countdown ring. */
+  :root { --u: min(1vw, 0.82vh); --accent: #6d8bff; --ok: #22c55e; --bad: #ff4d5e; --gold: #ffcc4d;
+    --c0: #4f7cff; --c1: #ff4f8b; --c2: #ffa928; --c3: #1fc98e; --line: rgba(255,255,255,0.14); }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: calc(4 * var(--u)); display: flex; align-items: center; justify-content: center; }
-  .card { width: 92%; background: var(--card); border: calc(0.3 * var(--u)) solid var(--line); border-radius: calc(5 * var(--u)); padding: calc(5 * var(--u)); box-sizing: border-box;
-    box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(0,0,0,.45); animation: pop .35s ease-out; }
-  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  .meta { display: flex; justify-content: space-between; align-items: center; font-size: calc(3.4 * var(--u)); font-weight: 700; color: rgba(255,255,255,.7); margin-bottom: calc(3 * var(--u)); gap: calc(2 * var(--u)); }
-  .pill { background: var(--accent); color: #fff; padding: calc(1 * var(--u)) calc(3 * var(--u)); border-radius: calc(99 * var(--u)); letter-spacing: .08em; font-weight: 900; white-space: nowrap; }
-  .cat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .q { font-size: calc(6 * var(--u)); font-weight: 800; line-height: 1.18; margin: 0 0 calc(4.5 * var(--u)); text-wrap: balance; }
-  .answers { display: flex; flex-direction: column; gap: calc(2.6 * var(--u)); }
-  .a { position: relative; display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(3 * var(--u)) calc(3.4 * var(--u)); border-radius: calc(3.4 * var(--u)); background: rgba(255,255,255,.07);
-    border: calc(0.35 * var(--u)) solid var(--line); overflow: hidden; font-size: calc(5 * var(--u)); font-weight: 700; transition: opacity .3s, border-color .3s, background .3s; }
-  .a .bar { position: absolute; inset: 0 auto 0 0; background: rgba(255,255,255,.10); width: 0; transition: width .8s ease-out; }
-  .a .k { position: relative; flex: none; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: calc(2.4 * var(--u)); display: grid; place-items: center; background: var(--accent); font-weight: 900; }
+  .card { position: relative; width: 94%; box-sizing: border-box; padding: calc(4.6 * var(--u)) calc(4.6 * var(--u)) calc(5 * var(--u)); border-radius: calc(5.5 * var(--u));
+    background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent) 30%, #161a3a), #10132b 70%);
+    border: calc(0.45 * var(--u)) solid color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,.12));
+    box-shadow: 0 calc(3 * var(--u)) calc(9 * var(--u)) rgba(0,0,0,.55), 0 0 calc(7 * var(--u)) color-mix(in srgb, var(--accent) 30%, transparent), inset 0 calc(.4 * var(--u)) 0 rgba(255,255,255,.1);
+    animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes rise { from { transform: translateY(calc(4 * var(--u))); opacity: 0; } }
+
+  .top { display: flex; align-items: center; gap: calc(2.4 * var(--u)); min-height: calc(13 * var(--u)); }
+  .badge { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent)); padding: calc(1.3 * var(--u)) calc(3.4 * var(--u)); border-radius: 99em;
+    font-weight: 900; letter-spacing: .1em; font-size: calc(3.6 * var(--u)); box-shadow: 0 calc(.6 * var(--u)) 0 color-mix(in srgb, var(--accent) 55%, #000); white-space: nowrap; }
+  .badge.gold { background: linear-gradient(180deg, #ffe08a, var(--gold)); color: #2a1d00; box-shadow: 0 calc(.6 * var(--u)) 0 #a8760a; }
+  .info { flex: 1; min-width: 0; }
+  .round { font-weight: 900; font-size: calc(4.4 * var(--u)); line-height: 1.05; white-space: nowrap; }
+  .round small { font-size: .75em; color: rgba(255,255,255,.55); }
+  .cat { font-weight: 700; font-size: calc(3.1 * var(--u)); color: rgba(255,255,255,.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(.4 * var(--u)); }
+
+  .ring[hidden] { display: none; }
+  .ring { position: relative; flex: none; width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { fill: rgba(0,0,0,.35); stroke: rgba(255,255,255,.12); stroke-width: 9; }
+  .ring .fg { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .25s linear, stroke .3s; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(5.4 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .ring.low .fg { stroke: var(--bad); }
+  .ring.low b { color: #ffd0d5; animation: tick 1s infinite; }
+  @keyframes tick { 0% { transform: scale(1.18); } 40% { transform: scale(1); } }
+
+  .q { font-size: calc(6.2 * var(--u)); font-weight: 900; line-height: 1.16; margin: calc(3.6 * var(--u)) 0 calc(4 * var(--u)); text-wrap: balance; letter-spacing: -.01em;
+    text-shadow: 0 calc(.4 * var(--u)) calc(1.4 * var(--u)) rgba(0,0,0,.4); }
+  .answers { display: flex; flex-direction: column; gap: calc(2.4 * var(--u)); }
+  .a { --c: var(--c0); position: relative; display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(2.2 * var(--u)) calc(3.4 * var(--u)) calc(2.2 * var(--u)) calc(2.2 * var(--u));
+    border-radius: calc(3.6 * var(--u)); overflow: hidden; font-size: calc(5.4 * var(--u)); font-weight: 800;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, #1a1d3e), color-mix(in srgb, var(--c) 12%, #14172f));
+    border: calc(0.4 * var(--u)) solid color-mix(in srgb, var(--c) 55%, transparent);
+    box-shadow: 0 calc(.7 * var(--u)) 0 color-mix(in srgb, var(--c) 35%, #05060f);
+    animation: rise .4s cubic-bezier(.2,1.3,.4,1) both; transition: opacity .4s, transform .4s, filter .4s; }
+  .a:nth-child(2) { --c: var(--c1); animation-delay: .07s; } .a:nth-child(3) { --c: var(--c2); animation-delay: .14s; } .a:nth-child(4) { --c: var(--c3); animation-delay: .21s; }
+  .a .k { position: relative; flex: none; width: calc(9.6 * var(--u)); height: calc(9.6 * var(--u)); border-radius: calc(2.6 * var(--u)); display: grid; place-items: center;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c)); font-weight: 900; font-size: calc(5.6 * var(--u));
+    box-shadow: 0 calc(.5 * var(--u)) 0 color-mix(in srgb, var(--c) 55%, #000); text-shadow: 0 calc(.3 * var(--u)) 0 rgba(0,0,0,.25); }
   .a .t { position: relative; flex: 1; line-height: 1.15; }
-  .a .pct { position: relative; font-size: calc(4 * var(--u)); opacity: .85; }
-  .a.right { border-color: var(--ok); background: rgba(34,197,94,.18); }
-  .a.right .k { background: var(--ok); }
-  .a.dim { opacity: .45; }
-  .timer { margin-top: calc(4.5 * var(--u)); }
-  .track { height: calc(2.4 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,255,255,.12); overflow: hidden; }
-  .fill { height: 100%; background: var(--accent); width: 100%; border-radius: calc(99 * var(--u)); }
-  .fill.low { background: var(--bad); }
-  .foot { display: flex; justify-content: space-between; margin-top: calc(2.4 * var(--u)); font-size: calc(3.8 * var(--u)); font-weight: 700; color: rgba(255,255,255,.8); }
-  .big { font-size: calc(9 * var(--u)); font-weight: 900; }
+  .a .bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--c) 38%, transparent); animation: grow 1s cubic-bezier(.3,1,.4,1) .2s both; }
+  @keyframes grow { from { width: 0; } }
+  .a .pct { position: relative; font-size: calc(4.6 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .a.right { --c: var(--ok); transform: scale(1.03); box-shadow: 0 0 calc(5 * var(--u)) color-mix(in srgb, var(--ok) 60%, transparent), 0 calc(.7 * var(--u)) 0 #0d5a2b; border-color: #8ff0b4; }
+  .a.dim { opacity: .42; filter: saturate(.35); }
+
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: calc(2 * var(--u)); margin-top: calc(3.6 * var(--u)); font-size: calc(3.9 * var(--u)); font-weight: 800; color: rgba(255,255,255,.82); }
+  .foot .hot { color: var(--gold); }
+  .chip { background: rgba(255,255,255,.1); border-radius: 99em; padding: calc(.9 * var(--u)) calc(2.6 * var(--u)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  kbd { font: inherit; font-weight: 900; display: inline-grid; place-items: center; min-width: 1.4em; padding: 0 .15em; border-radius: .3em; background: rgba(255,255,255,.16); margin: 0 .06em; }
+
+  .winners { margin-top: calc(3.6 * var(--u)); text-align: center; font-size: calc(4.2 * var(--u)); font-weight: 800; color: var(--gold); line-height: 1.3; text-wrap: balance; animation: rise .5s .5s both; }
+  .winners .n { display: block; color: rgba(255,255,255,.75); font-size: .85em; margin-bottom: calc(.6 * var(--u)); }
+
   .center { text-align: center; }
-  .sub { font-size: calc(4.4 * var(--u)); color: rgba(255,255,255,.75); font-weight: 600; margin-top: calc(2 * var(--u)); }
-  .winners { margin-top: calc(3.5 * var(--u)); font-size: calc(4 * var(--u)); font-weight: 700; color: rgba(255,255,255,.85); }
-  .lb { display: flex; flex-direction: column; gap: calc(2.2 * var(--u)); margin-top: calc(3 * var(--u)); }
-  .row { display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(2.6 * var(--u)) calc(3.4 * var(--u)); border-radius: calc(3 * var(--u)); background: rgba(255,255,255,.07); font-size: calc(5 * var(--u)); font-weight: 800; }
-  .row .n { width: calc(9 * var(--u)); text-align: center; }
+  .big { font-size: calc(10 * var(--u)); font-weight: 900; line-height: 1.05; margin-top: calc(3.4 * var(--u)); letter-spacing: -.02em; }
+  .sub { font-size: calc(4.6 * var(--u)); color: rgba(255,255,255,.78); font-weight: 700; margin-top: calc(2.2 * var(--u)); }
+  .keys { display: flex; justify-content: center; gap: calc(2.2 * var(--u)); margin-top: calc(4.4 * var(--u)); }
+  .keys .k { width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-radius: calc(3.4 * var(--u)); display: grid; place-items: center; font-size: calc(7 * var(--u)); font-weight: 900;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c)); box-shadow: 0 calc(.8 * var(--u)) 0 color-mix(in srgb, var(--c) 55%, #000); animation: bob 2.4s ease-in-out infinite; }
+  .keys .k:nth-child(2) { animation-delay: -.6s; } .keys .k:nth-child(3) { animation-delay: -1.2s; } .keys .k:nth-child(4) { animation-delay: -1.8s; }
+  @keyframes bob { 50% { transform: translateY(calc(-1.4 * var(--u))); } }
+
+  .lb { display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin-top: calc(3.6 * var(--u)); }
+  .row { display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(2.2 * var(--u)) calc(3.4 * var(--u)) calc(2.2 * var(--u)) calc(2.2 * var(--u)); border-radius: calc(3.4 * var(--u));
+    background: rgba(255,255,255,.07); border: calc(.35 * var(--u)) solid rgba(255,255,255,.08); font-size: calc(5 * var(--u)); font-weight: 800; animation: rise .45s cubic-bezier(.2,1.3,.4,1) both; }
+  .row .n { flex: none; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-weight: 900; font-size: calc(4.4 * var(--u)); }
   .row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row .pts { color: var(--accent); }
-  .row:nth-child(1) { background: rgba(250, 204, 21, .18); }
-  .hidden { display: none; }
+  .row .pts { font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .row.p1 { background: linear-gradient(90deg, rgba(255,204,77,.32), rgba(255,204,77,.08)); border-color: rgba(255,204,77,.6); font-size: calc(5.8 * var(--u)); }
+  .row.p1 .n { background: linear-gradient(180deg, #ffe7a0, #f5b72a); color: #3a2600; }
+  .row.p2 .n { background: linear-gradient(180deg, #f1f4f8, #aab3c0); color: #20252d; }
+  .row.p3 .n { background: linear-gradient(180deg, #f3c39a, #c07a44); color: #2c1608; }
+  .trophy { font-size: calc(12 * var(--u)); line-height: 1; filter: drop-shadow(0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.5)); animation: bob 3s ease-in-out infinite; }
 </style>
 </head>
 <body>
@@ -50,26 +94,45 @@
   const root = document.getElementById('root');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const L = ['A', 'B', 'C', 'D'];
-  let state = null, offset = 0, lastKey = '';
+  const keys = `<kbd>A</kbd><kbd>B</kbd><kbd>C</kbd><kbd>D</kbd>`;
+  let state = null, offset = 0, lastKey = '', lastInner = '';
 
+  // A new screen pops in; the same screen only swaps what changed, so the
+  // countdown ticks in place and the answer animations play once.
   function card(inner, key) {
-    // Re-create the card (and its pop animation) only when the screen changes.
-    if (key !== lastKey) { root.innerHTML = `<div class="card">${inner}</div>`; lastKey = key; }
-    else root.firstChild.innerHTML = inner;
+    if (key !== lastKey) { root.innerHTML = `<div class="card">${inner}</div>`; lastKey = key; lastInner = inner; }
+    else if (inner !== lastInner) { root.firstChild.innerHTML = inner; lastInner = inner; }
+    else return false;
     fit(root.firstChild);
+    return true;
   }
   // Long questions: shrink the card to fit the layer instead of clipping it.
   function fit(el) {
     el.style.zoom = '';
-    const h = el.getBoundingClientRect().height, room = window.innerHeight * 0.98;
+    const h = el.offsetHeight, room = window.innerHeight * 0.98;
     if (h > room) el.style.zoom = String(room / h);
   }
-  const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
+  const $ = (id) => document.getElementById(id);
+  const ring = `<div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="arc" cx="50" cy="50" r="44" pathLength="100"/></svg><b id="secs"></b></div>`;
+  const header = (s, withRing) => `<div class="top"><span class="badge">TRIVIA</span>
+    <div class="info"><div class="round">Question ${s.round}${s.rounds ? `<small> / ${s.rounds}</small>` : ''}</div><div class="cat">${esc(s.question?.category || '')}</div></div>${withRing ? ring : ''}</div>`;
+  const answers = (s, cls = () => '', extra = () => '') => `<div class="answers">${s.question.answers.map((a, i) =>
+    `<div class="a ${cls(i)}">${extra(i)}<span class="k">${cls(i) === 'right' ? '✓' : L[i]}</span><span class="t">${esc(a)}</span>${extra(i) ? `<span class="pct">${pctOf(s, i)}%</span>` : ''}</div>`).join('')}</div>`;
+  const pctOf = (s, i) => Math.round((s.result.counts[i] / Math.max(1, s.result.total)) * 100);
+  const rank = (i) => `<span class="n">${i + 1}</span>`;
   const leaderboard = (rows) => rows.length
-    ? `<div class="lb">${rows.map((r, i) => `<div class="row"><span class="n">${medal(i)}</span><span class="name">${esc(r.name)}</span><span class="pts">${r.points}</span></div>`).join('')}</div>`
+    ? `<div class="lb">${rows.map((r, i) => `<div class="row${i < 3 ? ` p${i + 1}` : ''}" style="animation-delay:${i * 70}ms">${rank(i)}<span class="name">${esc(r.name)}</span><span class="pts">${r.points}</span></div>`).join('')}</div>`
     : `<div class="sub center">No points yet</div>`;
-  const header = (s) => `<div class="meta"><span class="pill">TRIVIA</span><span class="cat">${esc(s.question?.category || '')}</span>
-    <span>${s.rounds ? `${s.round}/${s.rounds}` : `#${s.round}`}</span></div>`;
+  const teaser = (title, sub) => `<div class="center"><span class="badge">TRIVIA</span><div class="big">${title}</div><div class="sub">${sub}</div>
+    <div class="keys">${L.map((k, i) => `<span class="k" style="--c:var(--c${i})">${k}</span>`).join('')}</div></div>`;
+
+  function tickRing(left, total, done) {
+    const r = $('ring'); if (!r) return;
+    const secs = Math.ceil(left / 1000);
+    $('arc').style.strokeDashoffset = String(100 - Math.min(100, (left / total) * 100));
+    $('secs').textContent = done ? '0' : String(secs);
+    r.classList.toggle('low', !done && secs <= 5);
+  }
 
   function render() {
     const s = state;
@@ -78,39 +141,38 @@
     switch (s.phase) {
       case 'idle':
         if (!showTeaser) { root.innerHTML = ''; lastKey = ''; return; }
-        return card(`<div class="center"><span class="pill">TRIVIA</span><div class="big" style="margin-top:calc(3 * var(--u))">Trivia time soon!</div>
-          <div class="sub">Answer in chat with A, B, C or D</div></div>`, 'idle');
+        return card(teaser('Trivia time soon!', 'Answer in chat with A, B, C or D'), 'idle');
       case 'loading':
-        return card(`<div class="center"><span class="pill">TRIVIA</span><div class="big" style="margin-top:calc(3 * var(--u))">Get ready…</div>
-          <div class="sub">Next question coming up</div></div>`, 'loading');
+        return card(teaser('Get ready…', 'Next question coming up'), 'loading');
       case 'waiting':
-        return card(`${header(s)}<p class="q">${esc(s.question.text)}</p>
-          <div class="answers">${s.question.answers.map((a, i) => `<div class="a"><span class="k">${L[i]}</span><span class="t">${esc(a)}</span></div>`).join('')}</div>
-          <div class="timer"><div class="foot"><span>⏳ Waiting for the first answer · type A, B, C or D</span></div></div>`, `q${s.round}`);
       case 'question':
       case 'checking': {
+        // Same screen for the whole question: only the clock and the footer change in place.
+        const built = card(`${header(s, true)}<p class="q">${esc(s.question.text)}</p>${answers(s)}
+          <div class="foot"><span id="fl"></span><span class="chip" id="fr"></span></div>`, `q${s.round}`);
+        const wait = s.phase === 'waiting';
         const left = Math.max(0, s.closesAt - now);
-        const pct = Math.min(100, (left / ((s.lastCall ? s.lastCallSeconds : s.questionSeconds) * 1000)) * 100);
-        const secs = Math.ceil(left / 1000);
-        return card(`${header(s)}<p class="q">${esc(s.question.text)}</p>
-          <div class="answers">${s.question.answers.map((a, i) => `<div class="a"><span class="k">${L[i]}</span><span class="t">${esc(a)}</span></div>`).join('')}</div>
-          <div class="timer"><div class="track"><div class="fill${secs <= 5 ? ' low' : ''}" style="width:${pct}%"></div></div>
-          <div class="foot"><span>${s.phase === 'checking' || left === 0 ? "⏱ Time's up! Checking answers…" : `⏱ ${secs}s${s.lastCall ? ' · last chance!' : ''} · type A, B, C or D`}</span><span>${s.answered} answered</span></div></div>`, `q${s.round}`);
+        const done = s.phase === 'checking' || left === 0;
+        $('ring').hidden = wait;
+        if (!wait) tickRing(left, (s.lastCall ? s.lastCallSeconds : s.questionSeconds) * 1000, done);
+        const fl = wait ? '⏳ Clock starts with the first answer' : done ? "⏱ Time's up! Checking…" : s.lastCall ? '🔥 Last chance!' : `Type ${keys}`;
+        const fr = wait ? `Type ${keys}` : `${s.answered} answered`;
+        if ($('fl').innerHTML !== fl) { $('fl').innerHTML = fl; $('fl').className = wait || done || s.lastCall ? 'hot' : ''; }
+        if ($('fr').innerHTML !== fr) $('fr').innerHTML = fr;
+        if (built) fit(root.firstChild);
+        return;
       }
       case 'reveal': {
-        const r = s.result, total = Math.max(1, r.total);
-        const winners = r.winners.length ? `⚡ ${r.winners.map((w) => `${esc(w.name)} +${w.points}`).join(' · ')}` : 'Nobody got it this time!';
-        return card(`${header(s)}<p class="q">${esc(s.question.text)}</p>
-          <div class="answers">${s.question.answers.map((a, i) => {
-            const p = Math.round((r.counts[i] / total) * 100);
-            return `<div class="a ${i === r.correct ? 'right' : 'dim'}"><span class="bar" style="width:${p}%"></span><span class="k">${i === r.correct ? '✓' : L[i]}</span><span class="t">${esc(a)}</span><span class="pct">${p}%</span></div>`;
-          }).join('')}</div>
-          <div class="winners">${r.correctCount}/${r.total} correct · ${winners}</div>`, `r${s.round}`);
+        const r = s.result;
+        const winners = r.winners.length ? `⚡ ${r.winners.map((w) => `${esc(w.name)} +${w.points}`).join(' · ')}` : 'Nobody got it this time! 😱';
+        return card(`${header(s, false)}<p class="q">${esc(s.question.text)}</p>
+          ${answers(s, (i) => (i === r.correct ? 'right' : 'dim'), (i) => `<span class="bar" style="width:${pctOf(s, i)}%"></span>`)}
+          <div class="winners"><span class="n">${r.correctCount} of ${r.total} got it right</span>${winners}</div>`, `r${s.round}`);
       }
       case 'leaderboard':
-        return card(`<div class="meta"><span class="pill">LEADERBOARD</span><span>after round ${s.round}${s.rounds ? ` of ${s.rounds}` : ''}</span></div>${leaderboard(s.leaderboard)}`, `lb${s.round}`);
+        return card(`<div class="top"><span class="badge gold">LEADERBOARD</span><div class="info"><div class="round">After question ${s.round}${s.rounds ? `<small> / ${s.rounds}</small>` : ''}</div></div></div>${leaderboard(s.leaderboard)}`, `lb${s.round}`);
       case 'finished':
-        return card(`<div class="center"><div class="big">🏆 Final results</div></div>${leaderboard(s.leaderboard)}
+        return card(`<div class="center"><div class="trophy">🏆</div><div class="big" style="margin-top:calc(1.6 * var(--u))">Final results</div></div>${leaderboard(s.leaderboard)}
           <div class="sub center">Thanks for playing!</div>`, 'finished');
     }
   }

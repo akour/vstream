@@ -10,6 +10,14 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.17.0 — Game show look (2026-11-25)
+
+- Trivia and Which Came First? got a new look on stream that matches Fan Cards: a solid navy board, bold colours and a big countdown ring.
+- Trivia: each answer has its own colour (A blue, B pink, C orange, D green). The right answer glows green on the reveal, and vote bars fill in.
+- Which Came First?: big team-coloured cards for 1 and 2, a gold VS badge, a thicker tug-of-war bar, and the fun fact in its own box.
+- Leaderboards: gold, silver and bronze for the top three.
+- Fixed: a long question could make the board spill past its layer, and confetti stopped at the bottom instead of falling away.
+
 ## 0.16.1 — Sign-in without pasting (2026-11-25)
 
 - In Deck mode the laptop runs a small helper (vstream-bridge) on 127.0.0.1:4410: when Google returns there after sign-in, it passes the answer to the Deck and shows "YouTube connected". No address to copy.
