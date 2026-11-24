@@ -10,6 +10,11 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.16.0 — Sign in from the laptop (2026-11-25)
+
+- Signing in to YouTube works when the studio runs on the Deck. Google sends the browser back to 127.0.0.1, which only exists on the Deck, so the laptop showed "This site can't be reached". vStream now says that's expected and asks for that page's address; paste it and press Finish.
+- Clear messages for a wrong, cut-off or expired address.
+
 ## 0.15.0 — UX pass (2026-11-24)
 
 - Light theme is a mid-grey desk instead of white paper: panels, cards and borders now separate clearly, and all grey text is readable (4.5:1 or better). Dark theme's faintest grey is a little brighter too.

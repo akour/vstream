@@ -119,6 +119,20 @@ export async function createYoutube({ chat, baseUrl, onChange }) {
     emit();
   }
 
+  /**
+   * Finish a sign-in from the address Google sent the browser to. Needed when the
+   * studio runs on another machine (the Deck): Google returns to 127.0.0.1, which on
+   * the laptop or phone is nothing, so the user pastes that address into vStream.
+   */
+  async function finishFromAddress(address) {
+    let u;
+    try { u = new URL(String(address || '').trim()); } catch { throw new Error("That isn't a web address. Copy the whole address from the page Google opened."); }
+    if (!u.pathname.endsWith('/oauth/youtube/callback')) throw new Error('That address is not from the Google sign-in. Copy the address of the page that opened after you allowed access (it starts with http://127.0.0.1).');
+    const q = Object.fromEntries(u.searchParams);
+    if (!q.code && !q.error) throw new Error('That address has no sign-in code in it. Copy the whole address, including everything after the "?".');
+    await finishAuth(q);
+  }
+
   async function token() {
     if (access.token && Date.now() < access.expiresAt) return access.token;
     if (!cfg.refreshToken) throw new Error('Connect YouTube first.');
@@ -539,5 +553,5 @@ export async function createYoutube({ chat, baseUrl, onChange }) {
     connected: () => Boolean(cfg.refreshToken),
   };
 
-  return { metrics, status, setCredentials, importFromDeck, authUrl, finishAuth, disconnect, startChat, stopChat, ingestTarget, goLive, endBroadcast, onBroadcastEnded, adoptBroadcast };
+  return { metrics, status, setCredentials, importFromDeck, authUrl, finishAuth, finishFromAddress, disconnect, startChat, stopChat, ingestTarget, goLive, endBroadcast, onBroadcastEnded, adoptBroadcast };
 }

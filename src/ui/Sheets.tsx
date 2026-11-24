@@ -11,11 +11,15 @@ import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSh
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
 
 /* ---------- YouTube account ---------- */
+/** Google sends the browser back to 127.0.0.1; from another machine (the Deck's studio on the laptop or phone) that page can't load. */
+const remote = !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(location.hostname);
 export function YoutubeAccount({ busy }: { busy: boolean }) {
   const yt = useYoutube();
   const [creds, setCreds] = useState('');
   const [err, setErr] = useState('');
   const [confirmOff, setConfirmOff] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [addr, setAddr] = useState('');
   const call = (p: Promise<unknown>) => p.then(() => setErr('')).catch((e) => setErr(e.message));
   if (!yt) return <p className="muted small">Connecting…</p>;
   if (!yt.configured) {
@@ -32,9 +36,21 @@ export function YoutubeAccount({ busy }: { busy: boolean }) {
   }
   if (!yt.connected || yt.needsReauth) {
     return (
-      <div className="acct">
-        <div><strong>{yt.needsReauth ? 'Sign in again to allow streaming' : 'Not signed in'}</strong><span className="muted small">Opens Google's sign-in in a new tab.</span></div>
-        <button className="btn sm primary yt" onClick={() => window.open('/api/youtube/connect', '_blank')}><Icon n="youtube" s={16} />Sign in with Google</button>
+      <div className="form">
+        <div className="acct">
+          <div><strong>{yt.needsReauth ? 'Sign in again to allow streaming' : 'Not signed in'}</strong><span className="muted small">Opens Google's sign-in in a new tab.</span></div>
+          <button className="btn sm primary yt" onClick={() => { window.open('/api/youtube/connect', '_blank'); setStarted(true); }}><Icon n="youtube" s={16} />Sign in with Google</button>
+        </div>
+        {remote && started && (
+          <div className="tips">
+            <strong>One more step: this studio runs on another machine</strong>
+            <span>After you allow access, Google opens a page that can't load (“This site can't be reached”, starting with <span className="mono">127.0.0.1</span>). That's expected. Copy that page's whole address and paste it here.</span>
+            <div className="input-row" style={{ width: '100%' }}>
+              <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="http://127.0.0.1:4410/oauth/youtube/callback?…" aria-label="Address from the Google sign-in page" spellCheck={false} />
+              <button className="btn sm primary" disabled={!addr.trim()} onClick={() => call(gameApi('youtube/finish', 'POST', { address: addr }).then(() => { setAddr(''); setStarted(false); }))}>Finish</button>
+            </div>
+          </div>
+        )}
         {err && <p className="field-err">{err}</p>}
       </div>
     );

@@ -147,6 +147,8 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   yt.get('/connect', (_req, res) => {
     try { res.redirect(youtube.authUrl()); } catch (e) { res.status(400).send(page('YouTube', e.message)); }
   });
+  // The studio runs on another machine: the user pastes the address Google sent them to.
+  yt.post('/finish', json, wrap(async (req, res) => { await youtube.finishFromAddress(req.body?.address); res.json(youtube.status()); }));
   app.use('/api/youtube', yt);
   app.get('/oauth/youtube/callback', async (req, res) => {
     try {
