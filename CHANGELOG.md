@@ -10,6 +10,20 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.10.0 — Studio and engine, updated separately (2026-11-24)
+- vStream is now **two services**, like Deck Studio's dashboard and media engine:
+  - the **studio** (the page, scenes, settings, YouTube, chat, games, stats);
+  - the **engine** (draws, mixes and sends the stream; plugin pages and media layers).
+- **Updates no longer wait for your stream to end.** The studio part installs right away, even while you're live: your stream keeps going, and games pause for a few seconds. The engine keeps its version until no stream is running, then updates itself. The top bar says "engine updates after the stream" while one is waiting.
+- Tested:
+  - the studio was killed mid-recording, and the engine kept recording at a steady 30 fps;
+  - the restarted studio and the open window picked the stream straight back up, and ending it from the window worked;
+  - with newer code installed during a recording, the engine wasn't touched until the recording ended, then updated itself 20 seconds later.
+- The engine serves its own copy of the page build, so the engine page never changes under a stream.
+- The two services talk through a private API protected by a shared secret. Every other request still has to come from vStream's own pages.
+- Installers, `deck-install.sh` and `use-deck.sh` handle both services. Dependencies are only reinstalled when they change, and on the Deck the build runs at low priority in case a stream is running. The first install of this version needs no stream running, because it replaces the single service that still contains the engine.
+- `npm start` runs both services; `npm run dev` starts the engine for you.
+
 ## 0.9.1 — Live stats in one row (2026-11-24)
 - The live numbers above the stage (watching now, chat per minute, likes, stream health) are one slim row again instead of a 2×2 block: about 50 px tall instead of about 170. Each shows its label, value and detail; hover for the full text when the window is narrow. Phones keep two per row.
 

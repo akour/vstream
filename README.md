@@ -6,10 +6,12 @@ A browser-based, vertical-first (1080×1920) streaming studio for YouTube Shorts
 
 ```bash
 npm install
-npm run dev        # http://127.0.0.1:4400 (hot reload)
+npm run dev        # http://127.0.0.1:4400 (hot reload; starts the engine too, on 4401)
 # or
-npm run build && npm start
+npm run build && npm start   # studio + engine
 ```
+
+`npm run start:studio` and `npm run start:engine` run the two services separately (how the desktop app runs them).
 
 Needs Node 20+, FFmpeg on PATH and a Chromium-based browser (Chrome, Edge or Brave) for the studio. Plugins also need a Chromium binary on the backend. It is found automatically (system Chrome/Chromium, or a Playwright or Puppeteer download in `~/.cache`); set `CHROME_PATH` to override. The server listens on 127.0.0.1 only.
 
@@ -20,11 +22,26 @@ npm run app:install
 ```
 
 This builds vStream and installs it like Deck Studio:
-- a per-user systemd service (`vstream.service`, http://127.0.0.1:4410);
+- two per-user systemd services: `vstream.service` (the studio, http://127.0.0.1:4410) and `vstream-engine.service` (the engine, port 4411);
 - a launcher that opens Chrome in app mode;
 - a "vStream" entry in the app menu.
 
 App data lives in `~/.local/share/vstream/data`. The first install copies the project, settings and uploads from `data/`. Re-run the command after code changes to rebuild and restart. `npm run dev` stays separate: port 4400, repo `data/`.
+
+## Two services: studio and engine
+
+Like Deck Studio's dashboard and media engine, vStream runs as two services:
+
+| | Studio (`server/index.mjs`) | Engine (`server/engine-main.mjs`) |
+|---|---|---|
+| Does | studio page, scenes, settings, YouTube, chat, trivia, Fan Cards, stats | the hidden engine browser (draws, mixes, encodes), FFmpeg output, plugin pages, media layers |
+| Updates | right away, even during a stream (games pause for a few seconds) | only when no stream runs; otherwise it updates itself when the stream is over |
+
+- Pages keep using plain same-origin URLs: each service answers its own paths and proxies the other's (`server/split.mjs` lists which are which).
+- The engine serves its own copy of the page build, taken when it starts, so the engine page never changes under a stream.
+- The two talk through a private API (`/internal/…`) with a shared secret (`internal.token` in the data folder): the engine asks the studio for the YouTube stream address and reports going live or ending; the studio asks the engine for its status and to stop.
+- The top bar says when the engine still runs an older version ("engine updates after the stream").
+- This is the cut needed for the hosted version: the studio becomes the subscriber's always-on brain, and each live stream gets its own engine.
 
 ## Steam Deck (the streaming machine)
 

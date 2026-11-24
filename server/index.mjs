@@ -6,77 +6,67 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { ROOT, UPLOAD_DIR, ensureDirs, readJson, writeJson } from './storage.mjs';
 import { loadSettings, publicSettings, updateSettings } from './settings.mjs';
-import { createIngest } from './ingest.mjs';
-import { createPluginHost } from './plugins.mjs';
 import { mountGames } from './games/routes.mjs';
-import { MEDIA_DIR, createMediaHost } from './media.mjs';
-import { versionStatus } from './version.mjs';
+import { readVersion, versionStatus } from './version.mjs';
 import { cleanUpData } from './cleanup.mjs';
-import { createEngineHost } from './engine-host.mjs';
-
-const DEV = process.argv.includes('--dev');
+import { createEngineLink } from './engine-link.mjs';
+import { proxyHttp, proxyUpgrade } from './proxy.mjs';
+import { ENGINE_PORT, HOST, STUDIO_PORT, checkToken, internalToken, isEngineHttp, isEngineWs, sameOrigin } from './split.mjs';
 
 /**
- * Requests must come from vStream's own page: opened here (http://127.0.0.1:PORT) or
- * from another computer through `tailscale serve` (https://<machine>.<tailnet>.ts.net,
- * which the Deck installer lists in VSTREAM_ORIGINS). Any other website is refused.
+ * The vStream studio service: the studio page, scenes, settings, YouTube, chat, games
+ * and stats. The stream itself is made by the engine service (engine-main.mjs); this
+ * one can restart or update at any time without touching a running stream.
+ *
+ * VSTREAM_SPAWN_ENGINE=1 (and --dev) start the engine as a child process; installed,
+ * the engine runs as its own systemd service (vstream-engine).
  */
-const EXTRA_ORIGINS = (process.env.VSTREAM_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-function sameOrigin(req) {
-  const origin = req.headers.origin || '';
-  if (!origin) return false;
-  if (EXTRA_ORIGINS.includes(origin)) return true;
-  let host;
-  try { host = new URL(origin).host; } catch { return false; }
-  const hosts = [req.headers.host, req.headers['x-forwarded-host']].filter(Boolean).flatMap((h) => String(h).split(','));
-  return hosts.some((h) => h.trim() === host);
-}
-const HOST = '127.0.0.1'; // local only: never exposed to the network
-const PORT = Number(process.env.PORT) || 4400;
+
+const DEV = process.argv.includes('--dev');
+const PORT = STUDIO_PORT;
 
 await ensureDirs();
 await cleanUpData().catch((e) => console.error('[cleanup]', e.message));
+const token = await internalToken();
+
+// The code on disk (a newer engine waits for the stream to end), checked once a minute.
+let diskVersion = readVersion();
+setInterval(() => { diskVersion = readVersion(); }, Number(process.env.VSTREAM_VERSION_CHECK_MS) || 60_000).unref();
+
+let games; // set below
+const engine = createEngineLink({
+  token,
+  spawnChild: DEV || process.env.VSTREAM_SPAWN_ENGINE === '1',
+  devFlag: DEV,
+  codeVersion: () => diskVersion,
+  onChange: () => games?.onOutputChange?.(),
+});
+
 const app = express();
 const server = http.createServer(app);
-let games; // set below; the output needs YouTube for its address and broadcast
-const ingest = createIngest({
-  // Destination address + key, server-side only. Called again for every FFmpeg (re)start.
-  resolveTarget: async (destination) => {
-    if (destination === 'youtube') {
-      const t = await games.youtube.ingestTarget();
-      return { target: `${t.rtmpUrl}/${t.streamKey}`, redact: t.streamKey };
-    }
-    const s = await loadSettings();
-    if (!s.streamKey) throw new Error('Add your stream key in Stream settings first.');
-    return { target: `${s.rtmpUrl}/${s.streamKey}`, redact: s.streamKey };
-  },
-  hooks: {
-    onLive: (meta, destination) => destination === 'youtube' && games.youtube.goLive(meta),
-    onUserStop: (_meta, destination) => destination === 'youtube' && games.youtube.endBroadcast(),
-  },
-});
-const plugins = createPluginHost({ baseUrl: `http://${HOST}:${PORT}` });
-const engine = createEngineHost({
-  baseUrl: `http://${HOST}:${PORT}`,
-  // "End stream" from a window goes through the engine. If the engine is stuck and the stream
-  // is still running 10 s later, end it here so it can always be stopped.
-  onStopRequested: () => {
-    const started = ingest.status().startedAt;
-    setTimeout(() => {
-      if (ingest.active() && ingest.status().startedAt === started) {
-        console.error('[engine] did not end the stream in time: ending it directly');
-        ingest.stop('user');
-      }
-    }, 10_000).unref();
-  },
-});
-const media = createMediaHost();
 
 const IMAGE_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const VIDEO_TYPES = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
 const UPLOAD_TYPES = { ...IMAGE_TYPES, ...VIDEO_TYPES };
 
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => res.status(400).json({ error: e.message }));
+
+// ---- private API for the engine service (YouTube lives here) ----
+const internal = express.Router();
+internal.use((req, res, next) => (checkToken(req.headers['x-vstream-token'], token) ? next() : res.status(403).json({ error: 'Forbidden.' })));
+internal.use(express.json());
+internal.post('/target', wrap(async (_req, res) => {
+  const t = await games.youtube.ingestTarget();
+  res.json({ target: `${t.rtmpUrl}/${t.streamKey}`, redact: t.streamKey });
+}));
+internal.post('/live', wrap(async (req, res) => { await games.youtube.goLive(req.body?.meta || {}); res.json({ ok: true }); }));
+internal.post('/user-stop', wrap(async (_req, res) => { await games.youtube.endBroadcast(); res.json({ ok: true }); }));
+internal.post('/restored', wrap(async (req, res) => {
+  if (req.body?.result === 'resumed') games.youtube.adoptBroadcast();
+  else games.youtube.endBroadcast({ orphan: true });
+  res.json({ ok: true });
+}));
+app.use('/internal', internal);
 
 // Only this studio may change things: reject writes coming from other websites' pages.
 app.use('/api', (req, res, next) => {
@@ -85,6 +75,10 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// The stream's paths (output, media layers, engine status…) are answered by the engine service.
+const toEngine = proxyHttp(HOST, ENGINE_PORT, { onDown: 'The vStream engine is not running. It restarts by itself; try again in a moment.' });
+app.use((req, res, next) => (isEngineHttp(req.path) ? toEngine(req, res) : next()));
+
 app.get('/api/project', wrap(async (_req, res) => res.json(await readJson('project.json', null))));
 app.put('/api/project', express.json({ limit: '5mb' }), wrap(async (req, res) => {
   if (!req.body || !Array.isArray(req.body.scenes)) throw new Error('Invalid project.');
@@ -92,21 +86,22 @@ app.put('/api/project', express.json({ limit: '5mb' }), wrap(async (req, res) =>
   res.json({ ok: true });
 }));
 
-app.get('/api/version', (_req, res) => res.json(versionStatus()));
+app.get('/api/version', (_req, res) => {
+  const v = versionStatus();
+  const e = engine.version();
+  // A newer engine waits until no stream runs (it is restarted onto it automatically).
+  res.json({ ...v, engine: e, engineUpdateWaiting: Boolean(e?.commit && v.onDisk.commit && e.commit !== v.onDisk.commit) });
+});
 app.get('/api/settings', wrap(async (_req, res) => res.json(publicSettings(await loadSettings()))));
 app.put('/api/settings', express.json(), wrap(async (req, res) => {
   const patch = req.body || {};
   const before = await loadSettings();
   const switching = patch.engine !== undefined && patch.engine !== before.engine;
-  if (switching && ingest.active()) throw new Error('End the stream first, then switch where it runs.');
+  if (switching && engine.active()) throw new Error('End the stream first, then switch where it runs.');
   const next = await updateSettings(patch);
-  if (switching) await engine.setWanted(next.engine !== 'window');
+  if (switching) await engine.setWanted(next.engine !== 'window').catch((e) => console.error('[studio] could not switch the engine:', e.message));
   res.json(publicSettings(next));
 }));
-
-app.get('/api/stream/status', (_req, res) => res.json(ingest.status()));
-/** End stream (used when the studio window isn't connected to the output, e.g. while rejoining). */
-app.post('/api/stream/stop', (_req, res) => { ingest.stop('user'); res.json({ ok: true }); });
 
 app.put('/api/uploads', express.raw({ type: Object.keys(UPLOAD_TYPES), limit: '1gb' }), wrap(async (req, res) => {
   const ext = UPLOAD_TYPES[req.headers['content-type']];
@@ -131,81 +126,21 @@ app.get('/api/plugins', wrap(async (_req, res) => {
 }));
 app.use('/plugins', express.static(PLUGIN_DIR, { fallthrough: false }));
 
-// Media sources: studio heartbeats keep each layer's stream running.
-app.post('/api/media/ensure', express.json(), wrap(async (req, res) => res.json(media.ensure(String(req.body?.id || ''), req.body?.url))));
-app.post('/api/media/:id/restart', (req, res) => { media.restart(req.params.id); res.json({ ok: true }); });
-app.delete('/api/media/:id', (req, res) => { media.release(req.params.id); res.json({ ok: true }); });
-app.use('/media', express.static(MEDIA_DIR, { fallthrough: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-store') }));
-// A playlist that isn't there yet (a media layer still starting, e.g. right after a restart) is a
-// normal 404 the player retries, not an error worth logging.
-app.use('/media', (err, _req, res, next) => (err.status === 404 ? res.status(404).end() : next(err)));
+games = await mountGames(app, { wrap, baseUrl: `http://${HOST}:${PORT}`, ingest: engine });
+// Ending the broadcast on YouTube ends the stream too.
+games.youtube.onBroadcastEnded(() => engine.stop('external').catch((e) => console.error('[studio] could not stop the stream:', e.message)));
 
-// Studio pipeline timing reports (latest per studio tab is enough).
-let diag = null;
-app.post('/api/diag', express.json(), (req, res) => { diag = { at: new Date().toISOString(), ...req.body }; res.json({ ok: true }); });
-app.get('/api/diag', (_req, res) => res.json({ studio: diag, output: ingest.status(), plugins: plugins.stats() }));
-
-app.get('/api/engine', (_req, res) => res.json(engine.status()));
-app.get('/api/plugins/stats', (_req, res) => res.json(plugins.stats()));
-
-games = await mountGames(app, { wrap, baseUrl: `http://${HOST}:${PORT}`, ingest });
-// Ending the broadcast on YouTube ends the stream here too.
-games.youtube.onBroadcastEnded(() => ingest.stop('external'));
-// A stream that was running when the backend stopped (crash, update) carries on;
-// after a reboot/power-off it's over, so its broadcast is ended.
-{
-  const r = await ingest.restore(loadSettings).catch((e) => (console.error('[output] restore failed', e), null));
-  if (r?.rec.destination === 'youtube') {
-    if (r.result === 'resumed') games.youtube.adoptBroadcast();
-    else games.youtube.endBroadcast({ orphan: true });
-  }
-}
-
-// Program output: browser → WebSocket → FFmpeg → RTMP/file.
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
-server.on('upgrade', async (req, socket, head) => {
+server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://localhost');
-  if (!['/ws/ingest', '/ws/plugin', '/ws/events', '/ws/control'].includes(url.pathname)) return; // others (e.g. Vite HMR) are handled elsewhere
-  const origin = req.headers.origin || '';
-  if (!sameOrigin(req)) { // block other websites from driving the studio
-    socket.destroy();
-    return;
-  }
-  if (url.pathname === '/ws/events') {
-    wss.handleUpgrade(req, socket, head, (ws) => games.attachEvents(ws, url.searchParams.get('role')));
-    return;
-  }
-  if (url.pathname === '/ws/control') {
-    wss.handleUpgrade(req, socket, head, (ws) => engine.attach(ws, url.searchParams.get('role'), url.searchParams.get('token')));
-    return;
-  }
-  if (url.pathname === '/ws/plugin') {
-    wss.handleUpgrade(req, socket, head, (ws) => plugins.attach(ws, url.searchParams.get('id') || ''));
-    return;
-  }
-  // Studio output. resume=1: rejoin the running stream (after a reload) and never start one.
-  if (url.searchParams.get('resume') === '1' || ingest.active()) {
-    wss.handleUpgrade(req, socket, head, (ws) => ingest.attach(ws, { start: false }));
-    return;
-  }
-  const settings = await loadSettings();
-  const destination = settings.destination;
-  try { // fail fast on a missing key / sign-in instead of retrying forever
-    if (destination !== 'file') await ingest.resolveTargetOnce(destination);
-  } catch (e) {
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      ws.send(JSON.stringify({ type: 'error', message: e.message }));
-      ws.close();
-    });
-    return;
-  }
-  const meta = destination === 'youtube' ? { title: settings.youtubeTitle, privacy: settings.youtubePrivacy } : {};
-  wss.handleUpgrade(req, socket, head, (ws) => ingest.attach(ws, { start: true, destination, settings, meta }));
+  if (url.pathname !== '/ws/events' && !isEngineWs(url.pathname)) return; // others (e.g. Vite HMR) are handled elsewhere
+  if (!sameOrigin(req)) return socket.destroy(); // block other websites from driving the studio
+  if (isEngineWs(url.pathname)) return proxyUpgrade(req, socket, head, HOST, ENGINE_PORT);
+  wss.handleUpgrade(req, socket, head, (ws) => games.attachEvents(ws, url.searchParams.get('role')));
 });
 
-// Keep the stream going through unexpected errors in any one part of the backend.
-process.on('uncaughtException', (e) => console.error('[vStream] uncaught error (kept running):', e));
-process.on('unhandledRejection', (e) => console.error('[vStream] unhandled rejection (kept running):', e));
+process.on('uncaughtException', (e) => console.error('[studio] uncaught error (kept running):', e));
+process.on('unhandledRejection', (e) => console.error('[studio] unhandled rejection (kept running):', e));
 
 if (DEV) {
   const { createServer } = await import('vite');
@@ -218,16 +153,10 @@ if (DEV) {
 }
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, async () => {
-    await engine.shutdown().catch(() => {});
-    await plugins.shutdown().catch(() => {});
-    await media.shutdown().catch(() => {});
+  process.on(sig, () => {
+    engine.shutdown();
     process.exit(0);
   });
 }
 
-server.listen(PORT, HOST, () => {
-  console.log(`vStream → http://${HOST}:${PORT}${DEV ? ' (dev)' : ''}`);
-  // The engine loads the studio page from this server, so start it once we listen.
-  loadSettings().then((s) => engine.setWanted(s.engine !== 'window'));
-});
+server.listen(PORT, HOST, () => console.log(`vStream studio → http://${HOST}:${PORT}${DEV ? ' (dev)' : ''} · engine on port ${ENGINE_PORT}`));

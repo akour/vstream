@@ -15,13 +15,16 @@ REMOTE="$CONF_DIR/remote"
 PORT=4410
 NAME="${DECK_NAME:-steamdeck}"
 
-local_state() {
-  curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true
+local_state() { # the engine first (studio may be down), then the studio (older single-service versions)
+  for p in $((PORT + 1)) "$PORT"; do
+    s=$(curl -fsS --max-time 2 "http://127.0.0.1:$p/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
+    [ -n "$s" ] && { echo "$s"; return; }
+  done
 }
 
 if [ "${1:-}" = "--off" ]; then
   rm -f "$REMOTE"
-  systemctl --user enable vstream.service >/dev/null 2>&1 || true
+  systemctl --user enable vstream.service vstream-engine.service >/dev/null 2>&1 || true
   bash "$REPO/desktop/install.sh"
   echo "vStream runs on this computer again."
   exit 0
@@ -52,6 +55,6 @@ echo "The Deck runs $version"
 
 mkdir -p "$CONF_DIR"
 printf 'URL=%s\n' "$URL" > "$REMOTE"
-systemctl --user disable --now vstream.service >/dev/null 2>&1 || true
+systemctl --user disable --now vstream.service vstream-engine.service >/dev/null 2>&1 || true
 bash "$REPO/desktop/install.sh" >/dev/null # refreshes the launcher; doesn't start vStream here in Deck mode
 echo "Deck mode on: the vStream app now opens $URL. This computer's engine is off."

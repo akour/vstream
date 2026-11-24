@@ -13,25 +13,42 @@ UNIT_DIR="$HOME/.config/systemd/user"
 PORT=4410
 NODE="$(command -v node)"
 
-# Never restart the app under a running stream: that would cut the feed and
-# YouTube would end the broadcast. Pass --force only if you really mean it.
-# Checked before building and again right before the restart, because a stream
-# can be started while the build runs.
-check_idle() {
-  [ "${FORCE:-}" = 1 ] && return 0
-  state=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
-  if [ -n "$state" ] && [ "$state" != "idle" ] && [ "$state" != "stopped" ] && [ "$state" != "failed" ]; then
-    echo "vStream is currently streaming/recording (state: $state). Not $1 now — stop the stream first." >&2
-    exit 1
-  fi
+# vStream is two services: the studio (vstream: page, scenes, YouTube, chat, games) can be
+# updated any time; the engine (vstream-engine: makes the stream) is only restarted when no
+# stream runs, otherwise it updates itself after the stream. Restarting the engine under a
+# stream would cut it. --force skips these checks (only if you really mean it).
+ENGINE_PORT=$((PORT + 1))
+stream_state() {
+  for p in "$ENGINE_PORT" "$PORT"; do
+    s=$(curl -fsS --max-time 2 "http://127.0.0.1:$p/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
+    [ -n "$s" ] && { echo "$s"; return; }
+  done
+}
+is_live() {
+  [ "${FORCE:-}" = 1 ] && return 1
+  case "$(stream_state)" in ""|idle|stopped|failed) return 1;; *) return 0;; esac
 }
 [ "${1:-}" = "--force" ] && FORCE=1
-check_idle "reinstalling"
-
+# Before the split (one service held the engine), any restart cuts a stream: only update when idle.
+SPLIT_BEFORE=0
+[ -f "$UNIT_DIR/vstream-engine.service" ] && SPLIT_BEFORE=1
+if [ "$SPLIT_BEFORE" = 0 ] && is_live; then
+  echo "vStream is streaming/recording, and this update splits it into studio + engine. Run it again after the stream." >&2
+  exit 1
+fi
 echo "Building vStream from $REPO"
-(cd "$REPO" && npm install --no-audit --no-fund --silent && npm run build --silent)
+LOCK_HASH=$(sha256sum "$REPO/package-lock.json" | cut -d' ' -f1)
+if [ "$(cat "$APP_DIR/.deps" 2>/dev/null)" != "$LOCK_HASH" ] || [ ! -d "$REPO/node_modules" ]; then
+  if is_live; then
+    echo "The update changes dependencies, which the running engine uses. Run it again after the stream." >&2
+    exit 1
+  fi
+  (cd "$REPO" && npm install --no-audit --no-fund --silent)
+fi
+(cd "$REPO" && npm run build --silent)
 
 mkdir -p "$APP_DIR" "$DATA_DIR" "$UNIT_DIR" "$HOME/.local/share/applications"
+echo "$LOCK_HASH" > "$APP_DIR/.deps"
 chmod 700 "$APP_DIR" "$DATA_DIR"
 
 # First install: carry over the project, settings and uploads from the dev data folder.
@@ -44,9 +61,26 @@ fi
 
 cp "$REPO/desktop/vstream.svg" "$APP_DIR/vstream.svg"
 
+cat > "$UNIT_DIR/vstream-engine.service" <<EOF
+[Unit]
+Description=vStream engine (makes the stream)
+[Service]
+Type=simple
+Environment=PORT=$PORT
+Environment="VSTREAM_DATA_DIR=$DATA_DIR"
+WorkingDirectory=$REPO
+ExecStart="$NODE" "$REPO/server/engine-main.mjs"
+Restart=on-failure
+RestartSec=3
+UMask=0077
+[Install]
+WantedBy=default.target
+EOF
+
 cat > "$UNIT_DIR/vstream.service" <<EOF
 [Unit]
-Description=vStream vertical streaming studio
+Description=vStream studio (page, scenes, YouTube, chat, games)
+Wants=vstream-engine.service
 [Service]
 Type=simple
 Environment=PORT=$PORT
@@ -87,7 +121,7 @@ if [ -f "$REMOTE" ]; then
   run xdg-open "$URL"
 fi
 
-systemctl --user start vstream.service
+systemctl --user start vstream-engine.service vstream.service
 for attempt in {1..40}; do
   if curl -fsS --max-time 1 "http://127.0.0.1:$PORT/api/settings" >/dev/null; then
     if has_flatpak_chrome; then
@@ -123,8 +157,12 @@ if [ -f "$HOME/.config/vstream/remote" ]; then
   # Deck mode: this computer opens the Deck's studio; the local engine stays off.
   echo "Deck mode: vStream is not started here (bash desktop/use-deck.sh --off runs it here again)."
 else
-  check_idle "restarting (the new version is built and will load on the next restart)"
-  systemctl --user restart vstream.service
+  systemctl --user restart vstream.service # the studio: safe while live
+  if is_live; then
+    echo "A stream is running: the engine keeps its version and updates itself when the stream is over."
+  else
+    systemctl --user restart vstream-engine.service
+  fi
 fi
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 echo "Installed. Open “vStream” from the app menu (or run $APP_DIR/open-vstream)."

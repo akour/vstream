@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Runs ON the Steam Deck (deck-deploy.sh copies the code and calls it).
-# Builds vStream, installs it as the user service "vstream" (port 4410, local
-# only) and publishes it on the tailnet with `tailscale serve`, so the studio
-# opens from other computers at https://<deck>.<tailnet>.ts.net/ (a secure
-# address: browsers only allow the microphone on those).
+# Builds vStream and installs it as two user services, both local only:
+#   vstream         the studio (port 4410): page, scenes, YouTube, chat, games.
+#                   Updated right away, even during a stream.
+#   vstream-engine  the engine (port 4411): makes the stream. Only restarted when no
+#                   stream runs; otherwise it updates itself after the stream.
+# The studio is published on the tailnet with `tailscale serve`, so it opens from other
+# computers at https://<deck>.<tailnet>.ts.net/ (secure, so the microphone is allowed).
 set -euo pipefail
 
 REPO="$HOME/vstream"
@@ -15,22 +18,36 @@ export PATH="$HOME/.local/bin:$PATH"
 
 command -v node >/dev/null || { echo "Node.js is missing in ~/.local/bin." >&2; exit 1; }
 
-# Never restart under a running stream (same rule as the laptop installer).
-check_idle() {
-  [ "${FORCE:-}" = 1 ] && return 0
-  state=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
-  if [ -n "$state" ] && [ "$state" != "idle" ] && [ "$state" != "stopped" ] && [ "$state" != "failed" ]; then
-    echo "vStream on the Deck is streaming/recording (state: $state). Not $1 now." >&2
-    exit 1
-  fi
+ENGINE_PORT=$((PORT + 1))
+stream_state() { # the engine first (the studio may be down), then the studio (older single-service versions)
+  for p in "$ENGINE_PORT" "$PORT"; do
+    s=$(curl -fsS --max-time 2 "http://127.0.0.1:$p/api/stream/status" 2>/dev/null | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' || true)
+    [ -n "$s" ] && { echo "$s"; return; }
+  done
+}
+is_live() {
+  [ "${FORCE:-}" = 1 ] && return 1
+  case "$(stream_state)" in ""|idle|stopped|failed) return 1;; *) return 0;; esac
 }
 [ "${1:-}" = "--force" ] && FORCE=1
-check_idle "updating"
-
+# Before the split, one service held the engine: any restart would cut a stream.
+if [ ! -f "$UNIT_DIR/vstream-engine.service" ] && is_live; then
+  echo "vStream on the Deck is streaming, and this update splits it into studio + engine. It installs after the stream." >&2
+  exit 1
+fi
 echo "Building vStream on the Deck"
 cd "$REPO"
-npm ci --no-audit --no-fund --silent
-npm run build --silent
+# Dependencies only when they changed: the running engine uses them.
+LOCK_HASH=$(sha256sum package-lock.json | cut -d' ' -f1)
+DEPS_FILE="$HOME/.local/share/vstream/.deps"
+if [ "$(cat "$DEPS_FILE" 2>/dev/null)" != "$LOCK_HASH" ] || [ ! -d node_modules ]; then
+  if is_live; then
+    echo "This update changes dependencies, which the running engine uses. It installs after the stream." >&2
+    exit 1
+  fi
+  nice -n 10 npm ci --no-audit --no-fund --silent
+fi
+nice -n 10 npm run build --silent # low priority: a stream may be running
 
 # A Chromium for the engine and plugin pages (Playwright's, if there is none yet).
 if ! node -e "import('./server/plugins.mjs').then(m=>process.exit(m.findChrome()?0:1))"; then
@@ -40,6 +57,7 @@ fi
 
 mkdir -p "$DATA_DIR" "$UNIT_DIR"
 chmod 700 "$HOME/.local/share/vstream" "$DATA_DIR"
+echo "$LOCK_HASH" > "$DEPS_FILE"
 
 # The Deck's tailnet address, allowed as the studio's origin.
 ORIGIN=""
@@ -48,10 +66,12 @@ if [ -x "$TS" ]; then
   [ -n "$name" ] && ORIGIN="https://$name"
 fi
 
-cat > "$UNIT_DIR/vstream.service" <<EOF
+unit() { # $1 description, $2 entry file, $3 extra [Unit] lines
+cat <<EOF
 [Unit]
-Description=vStream engine (Steam Deck)
+Description=$1
 After=network-online.target
+$3
 [Service]
 Type=simple
 Environment=PORT=$PORT
@@ -59,18 +79,25 @@ Environment="VSTREAM_DATA_DIR=$DATA_DIR"
 Environment="VSTREAM_ORIGINS=$ORIGIN"
 Environment="PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 WorkingDirectory=$REPO
-ExecStart=$(command -v node) $REPO/server/index.mjs
+ExecStart=$(command -v node) $REPO/server/$2
 Restart=on-failure
 RestartSec=3
 UMask=0077
 [Install]
 WantedBy=default.target
 EOF
+}
+unit "vStream engine (makes the stream)" engine-main.mjs "" > "$UNIT_DIR/vstream-engine.service"
+unit "vStream studio (page, scenes, YouTube, chat, games)" index.mjs "Wants=vstream-engine.service" > "$UNIT_DIR/vstream.service"
 
 systemctl --user daemon-reload
-systemctl --user enable vstream.service >/dev/null 2>&1 || true
-check_idle "restarting (the new version is built and loads on the next restart)"
-systemctl --user restart vstream.service
+systemctl --user enable vstream.service vstream-engine.service >/dev/null 2>&1 || true
+systemctl --user restart vstream.service # the studio: safe during a stream
+if is_live; then
+  echo "A stream is running: the engine keeps its version and updates itself when the stream is over."
+else
+  systemctl --user restart vstream-engine.service
+fi
 
 # Keep it running when nobody is logged in to the desktop (best effort; may need a password once).
 loginctl enable-linger "$USER" >/dev/null 2>&1 || echo "Note: could not enable lingering (vStream runs while the Deck's session is up)."
@@ -91,4 +118,4 @@ for i in $(seq 1 30); do
   curl -fsS --max-time 1 "http://127.0.0.1:$PORT/api/version" >/dev/null 2>&1 && break
   sleep 1
 done
-echo "vStream on the Deck: $(systemctl --user is-active vstream.service)"
+echo "vStream on the Deck: studio $(systemctl --user is-active vstream.service), engine $(systemctl --user is-active vstream-engine.service)"
