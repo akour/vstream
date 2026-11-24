@@ -60,25 +60,50 @@ UMask=0077
 WantedBy=default.target
 EOF
 
-cat > "$APP_DIR/open-vstream" <<EOF
+cat > "$APP_DIR/open-vstream" <<'EOF'
 #!/usr/bin/env bash
+# Opens vStream. Normally it runs here (the local service); in Deck mode (desktop/use-deck.sh)
+# it opens the studio running on the Steam Deck instead. VSTREAM_DRY_RUN=1 prints the command.
 set -euo pipefail
+PORT=__PORT__
+REMOTE="$HOME/.config/vstream/remote"
+run() { if [ -n "${VSTREAM_DRY_RUN:-}" ]; then printf '%q ' "$@"; echo; exit 0; fi; exec "$@"; }
+has_flatpak_chrome() { command -v flatpak >/dev/null && flatpak info com.google.Chrome >/dev/null 2>&1; }
+
+if [ -f "$REMOTE" ]; then
+  URL=$(sed -n 's/^URL=//p' "$REMOTE")
+  host=${URL#https://}; host=${host%%/*}
+  # Its own Chrome profile: a separate window process, so the address rule below always applies.
+  # The rule finds the Deck through Tailscale even when this computer doesn't use Tailscale DNS.
+  ip=$(tailscale ip -4 "${host%%.*}" 2>/dev/null | head -1 || true)
+  args=(--class=vstream --app="$URL" --no-first-run --no-default-browser-check)
+  [ -n "$ip" ] && args+=("--host-resolver-rules=MAP $host $ip")
+  if has_flatpak_chrome; then
+    run flatpak run com.google.Chrome --user-data-dir="$HOME/.var/app/com.google.Chrome/vstream-remote" "${args[@]}"
+  fi
+  for b in google-chrome google-chrome-stable chromium chromium-browser brave-browser; do
+    command -v "$b" >/dev/null && run "$b" --user-data-dir="$HOME/.local/share/vstream/remote-profile" "${args[@]}"
+  done
+  run xdg-open "$URL"
+fi
+
 systemctl --user start vstream.service
 for attempt in {1..40}; do
-  if curl -fsS --max-time 1 http://127.0.0.1:$PORT/api/settings >/dev/null; then
-    if command -v flatpak >/dev/null && flatpak info com.google.Chrome >/dev/null 2>&1; then
-      exec flatpak run com.google.Chrome --class=vstream --app=http://127.0.0.1:$PORT/ --no-first-run
+  if curl -fsS --max-time 1 "http://127.0.0.1:$PORT/api/settings" >/dev/null; then
+    if has_flatpak_chrome; then
+      run flatpak run com.google.Chrome --class=vstream --app="http://127.0.0.1:$PORT/" --no-first-run
     fi
     for b in google-chrome google-chrome-stable chromium chromium-browser brave-browser; do
-      command -v "\$b" >/dev/null && exec "\$b" --class=vstream --app=http://127.0.0.1:$PORT/ --no-first-run
+      command -v "$b" >/dev/null && run "$b" --class=vstream --app="http://127.0.0.1:$PORT/" --no-first-run
     done
-    exec xdg-open http://127.0.0.1:$PORT/
+    run xdg-open "http://127.0.0.1:$PORT/"
   fi
   sleep .25
 done
 command -v zenity >/dev/null && zenity --error --text="vStream did not start. Check: journalctl --user -u vstream"
 exit 1
 EOF
+sed -i "s/__PORT__/$PORT/" "$APP_DIR/open-vstream"
 chmod +x "$APP_DIR/open-vstream"
 
 cat > "$HOME/.local/share/applications/vstream.desktop" <<EOF
@@ -94,7 +119,12 @@ StartupWMClass=vstream
 EOF
 
 systemctl --user daemon-reload
-check_idle "restarting (the new version is built and will load on the next restart)"
-systemctl --user restart vstream.service
+if [ -f "$HOME/.config/vstream/remote" ]; then
+  # Deck mode: this computer opens the Deck's studio; the local engine stays off.
+  echo "Deck mode: vStream is not started here (bash desktop/use-deck.sh --off runs it here again)."
+else
+  check_idle "restarting (the new version is built and will load on the next restart)"
+  systemctl --user restart vstream.service
+fi
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 echo "Installed. Open “vStream” from the app menu (or run $APP_DIR/open-vstream)."

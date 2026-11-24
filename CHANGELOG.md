@@ -10,6 +10,12 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.9.0 — The Deck streams, the laptop controls (2026-11-24)
+- **Deck mode** for the laptop: `bash desktop/use-deck.sh` turns this computer's engine off (so only the Deck talks to YouTube and uses its daily allowance) and makes the **vStream** app open the Deck's studio at its Tailscale HTTPS address. `--off` switches back.
+- The app window finds the Deck through Tailscale, even when the laptop doesn't use Tailscale DNS. It runs in its own Chrome profile, so the microphone permission and the Deck address stay separate from your everyday Chrome.
+- Checked on the Deck: vStream starts at boot without anyone logged in, and it blocks sleep while a stream or recording runs. That lock has been in vStream since the first version and is released as soon as it ends.
+- README: how to install, update and use the Deck.
+
 ## 0.8.1 — Studio mode like OBS (2026-11-23)
 - Scene control is back to how it worked before, like OBS. Edit and Control are one **Studio** screen again (Insights stays).
 - **Studio mode** switch above the stage. On: **Preview** (editable) on the left, **Transition** in the middle, **Program** on the right. Click a scene to load it into Preview, edit it, then hit Transition (or Space) to put it on air. Off: one stage with the live scene; clicking a scene switches to it on air and edits go straight to the stream.

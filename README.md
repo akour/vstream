@@ -26,6 +26,19 @@ This builds vStream and installs it like Deck Studio:
 
 App data lives in `~/.local/share/vstream/data`. The first install copies the project, settings and uploads from `data/`. Re-run the command after code changes to rebuild and restart. `npm run dev` stays separate: port 4400, repo `data/`.
 
+## Steam Deck (the streaming machine)
+
+vStream can run on a Steam Deck on your tailnet, while this computer is only the control room:
+
+```bash
+bash desktop/deck-deploy.sh --copy-data   # first time: install on the Deck, copy sign-in, settings, scenes
+bash desktop/deck-deploy.sh               # later updates
+bash desktop/use-deck.sh                  # this computer: engine off, the vStream app opens the Deck's studio
+bash desktop/use-deck.sh --off            # run vStream on this computer again
+```
+
+On the Deck, vStream is a user service that starts at boot. It is published on the tailnet with `tailscale serve` at `https://<deck>.<tailnet>.ts.net/`, so the microphone works over HTTPS. The app window finds the Deck through Tailscale even without Tailscale DNS. While a stream or recording runs, vStream blocks sleep (systemd-inhibit) on whichever machine makes it.
+
 ## What works (milestone 1)
 
 - **Canvas** 1080×1920 at 30 fps.
