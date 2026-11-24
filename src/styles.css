@@ -308,6 +308,7 @@ details.more[open] summary { margin-bottom: 12px; }
 .layer-ico { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: var(--raised); color: var(--text-2); flex: none; }
 .layer-row.sel .layer-ico { background: var(--cue); color: var(--cue-ink); }
 .layer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 /* Reordering by drag: a grip (shown on hover, always on touch), a drop line, the lifted row. */
 .layer-row { position: relative; }
 .layer-grip { display: grid; place-items: center; width: 14px; margin-left: 2px; color: var(--text-3); cursor: grab; touch-action: none; opacity: 0; transition: opacity .12s; flex: none; }

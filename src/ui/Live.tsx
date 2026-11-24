@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RARITY } from '../cards';
-import { gameApi, serverNow, useCards, useChatLog, useTrivia, useYoutube, type ChatMsg, type TriviaSettings, type TriviaState } from '../games';
+import { gameApi, serverNow, useCards, useChatLog, useTrivia, useYoutube, type ChatMsg, type TriviaSettings, type TriviaState, useFirst } from '../games';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, useStore } from '../store';
 import type { Layer } from '../types';
@@ -21,12 +21,13 @@ function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: 
 
 const isTrivia = (l: Layer) => l.type === 'plugin' && l.pluginId === 'trivia' && l.visible;
 const isCards = (l: Layer) => l.type === 'game' && l.game === 'cards' && l.visible;
+const isFirst = (l: Layer) => l.type === 'plugin' && l.pluginId === 'first' && l.visible;
 
 /** The game runs, but its layer isn't on air: say so and offer the fix. */
-function OnAirWarning({ kind }: { kind: 'trivia' | 'cards' }) {
+function OnAirWarning({ kind }: { kind: 'trivia' | 'cards' | 'first' }) {
   const scenes = useStore((s) => s.project.scenes);
   const liveId = useStore((s) => s.project.liveSceneId);
-  const test = kind === 'trivia' ? isTrivia : isCards;
+  const test = kind === 'trivia' ? isTrivia : kind === 'first' ? isFirst : isCards;
   const live = (scenes.find((x) => x.id === liveId) ?? scenes[0]);
   if (live.layers.some(test)) return null;
   const other = scenes.find((sc) => sc.id !== liveId && sc.layers.some(test));
@@ -258,7 +259,68 @@ function CardsPanel() {
   );
 }
 
-export type LiveTab = 'chat' | 'trivia' | 'cards';
+const FIRST_PHASE: Record<string, string> = { idle: 'Not running', question: 'Voting', reveal: 'Showing the answer', leaderboard: 'Leaderboard' };
+const ROUND_LENGTHS: [number, string][] = [[30, '30s'], [60, '1m'], [120, '2m'], [180, '3m'], [300, '5m'], [600, '10m']];
+
+function FirstPanel() {
+  const f = useFirst();
+  useNow(500);
+  if (!f) return <div className="empty sm"><span className="spin" />Connecting…</div>;
+  const run = (p: string) => gameApi(`games/first/${p}`).catch((e) => toast(e.message, 'bad'));
+  const set = (patch: Record<string, unknown>) => gameApi('games/first/settings', 'PUT', patch).catch((e) => toast(e.message, 'bad'));
+  const running = f.phase !== 'idle';
+  const left = Math.max(0, f.closesAt - serverNow());
+  const mm = `${Math.floor(Math.ceil(left / 1000) / 60)}:${String(Math.ceil(left / 1000) % 60).padStart(2, '0')}`;
+  const total = f.votes.a + f.votes.b;
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  const q = f.question;
+  const packs = Object.entries(f.packs);
+  const allPacks = !f.settings.packs.length;
+  const togglePack = (id: string) => {
+    const cur = allPacks ? packs.map(([k]) => k) : f.settings.packs;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    set({ packs: next.length === packs.length ? [] : next.length ? next : [] });
+  };
+  return (
+    <div className="game">
+      <div className="game-status">
+        <span className={`chip ${running ? 'cue' : ''}`}>{running && <span className="dot pulse" />}{FIRST_PHASE[f.phase]}</span>
+        {f.round > 0 && <span className="muted small">Round {f.round}</span>}
+      </div>
+      <OnAirWarning kind="first" />
+      {q && running ? (
+        <div className="q-card">
+          <span className="muted small">{q.pack}</span>
+          <ul className="q-opts">
+            {(['a', 'b'] as const).map((k, i) => (
+              <li key={k} className={q.first === k ? 'right' : ''}><i style={{ width: `${pct(f.votes[k])}%` }} /><b>{i + 1}</b>
+                <span className="q-a">{q[k].emoji} {q[k].name}{q[k].when ? ` · ${q[k].when}` : ''}</span><span className="mono small">{f.votes[k]}</span></li>
+            ))}
+          </ul>
+          <p className="muted small">{f.phase === 'question' ? `${mm} left · ${f.voters} voted` : f.result ? `${f.result.winnerCount} of ${f.result.a + f.result.b} got it right` : ''}</p>
+        </div>
+      ) : (
+        <div className="empty sm"><Icon n="first" s={26} /><span>Two things, one question: which came first? Chat votes 1 or 2, then the answer with the dates, points and a leaderboard.</span></div>
+      )}
+      <div className="btn-row">
+        {!running
+          ? <button className="btn primary" onClick={() => run('start')}><Icon n="play" s={15} />Start Which Came First?</button>
+          : <><button className="btn" onClick={() => run('next')}>{f.phase === 'question' ? 'Reveal now' : 'Next question'}</button><button className="btn ghost danger-t" onClick={() => run('stop')}>Stop</button></>}
+      </div>
+      <div className="opt-row"><span>Each question</span>
+        <Seg size="sm" value={f.settings.roundSeconds} label="Round length" onChange={(v) => set({ roundSeconds: v })} options={ROUND_LENGTHS} /></div>
+      <div className="opt-row"><span>Topics</span>
+        <div className="chips-wrap">{packs.map(([id, name]) => <button key={id} className="chip toggle xs" aria-pressed={allPacks || f.settings.packs.includes(id)} onClick={() => togglePack(id)}>{name}</button>)}</div></div>
+      <div className="sub-head"><span className="label">Leaderboard · {f.players} player{f.players === 1 ? '' : 's'}</span>
+        {f.players > 0 && <ConfirmButton label="New leaderboard" confirm="Clear all points?" onConfirm={() => run('reset-scores')} />}</div>
+      {f.leaderboard.length
+        ? <ol className="board">{f.leaderboard.map((row, i) => <li key={row.name + i}><span className="rank">{i + 1}</span><span>{row.name}</span><span className="mono">{row.points}</span></li>)}</ol>
+        : <p className="muted small">100 points for a right answer, more for streaks.</p>}
+    </div>
+  );
+}
+
+export type LiveTab = 'chat' | 'trivia' | 'cards' | 'first';
 type SideTab = LiveTab | 'sources';
 /** The right side of the studio: Sources (layers and properties) next to the live tools. */
 export function LivePanel({ only, sources }: { only?: LiveTab; sources?: React.ReactNode }) {
@@ -267,18 +329,20 @@ export function LivePanel({ only, sources }: { only?: LiveTab; sources?: React.R
   const log = useChatLog();
   const t = useTrivia();
   const c = useCards();
+  const f = useFirst();
   // Picking a layer on the stage opens its properties.
   const selected = useStore((s) => s.selectedLayerId);
   const hasSources = !!sources;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (selected && hasSources) setTab('sources'); }, [selected, hasSources]);
   const current = only ?? tab;
-  const body = current === 'sources' ? sources : current === 'chat' ? <ChatPanel /> : current === 'trivia' ? <TriviaPanel /> : <CardsPanel />;
+  const body = current === 'sources' ? sources : current === 'chat' ? <ChatPanel /> : current === 'trivia' ? <TriviaPanel /> : current === 'first' ? <FirstPanel /> : <CardsPanel />;
   if (only) return body;
   const tabs: [SideTab, string, React.ReactNode][] = [
     ...(sources ? [['sources', 'Sources', null] as [SideTab, string, React.ReactNode]] : []),
     ['chat', 'Chat', log.length ? <span className="count">{log.length}</span> : null],
     ['trivia', 'Trivia', t && !['idle', 'finished'].includes(t.phase) ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
+    ['first', 'First?', f && f.phase !== 'idle' ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
     ['cards', 'Fan Cards', c?.waiting ? <span className="count">{c.waiting}</span> : c?.running ? <span className="dot" style={{ color: 'var(--next)' }} /> : null],
   ];
   return (

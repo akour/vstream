@@ -10,6 +10,14 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.13.0 — Which Came First? (2026-11-24)
+
+- New game: two things side by side (Sharks or Dinosaurs?), chat votes 1 or 2.
+- Live tug bar, voter faces, halfway hint, last-10-seconds countdown.
+- Reveal with the dates, a fun fact, points, streak bonus, confetti and a leaderboard.
+- Each question lasts 30s to 10m (default 5m); pick topics: nature, history, tech, games, anime, food.
+- Run it from the new **First?** tab; add it from Sources → Which Came First?.
+
 ## 0.12.0 — Appearance (2026-11-24)
 - **Settings → Appearance**: Theme (Dark, Light or System), Accent color (six presets or any color) and Size (Compact, Normal, Large).
 - Saved on each computer, so the laptop and a phone can look different. It never changes the stream.

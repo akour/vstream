@@ -2,13 +2,14 @@
  * Simulated chatters for rehearsing a game without a live audience. They post
  * through the normal chat hub, like real viewers.
  *  - Trivia: each answers every question once, at a random moment, right about half the time.
+ *  - Which Came First?: each votes once (some change their mind), right about 60% of the time.
  *  - Fan Cards: each says hi now and then, and sometimes asks for another card.
  */
 const NAMES = ['Nova', 'Pixel', 'Mango', 'Zed', 'Luna', 'Kiwi', 'Echo', 'Blaze', 'Juno', 'Rook', 'Sora', 'Taco', 'Vex', 'Yuki', 'Orbit', 'Fable', 'Goose', 'Hex', 'Ivy', 'Quill'];
 const EMOJIS = ['🔥', '🐱', '🍕', '🚀', '😎', '🌈', '👻', '🐢', '⚡', '🍩', '🎮', '🦖', '🍉', '💎', '🐧', '🌵', '🎃', '🦁', '🍄', '🐳'];
 const nameOf = (i) => `${NAMES[i % NAMES.length]}${i >= NAMES.length ? Math.floor(i / NAMES.length) + 1 : ''}`;
 
-export function createTestPlayers({ chat, trivia, cards }) {
+export function createTestPlayers({ chat, trivia, cards, first }) {
   let count = 0;
   let lastRound = -1;
   const timers = new Set();
@@ -31,6 +32,19 @@ export function createTestPlayers({ chat, trivia, cards }) {
     }
   }
 
+  let lastFirstRound = -1;
+  function onFirstChange() {
+    const s = first?.state();
+    if (!s || s.phase !== 'question' || s.round === lastFirstRound || !count) return;
+    lastFirstRound = s.round;
+    const right = first.currentFirst();
+    const windowMs = Math.min(60_000, s.closesAt - s.serverNow); // vote within the first minute
+    for (let i = 0; i < count; i++) {
+      const side = Math.random() < 0.6 ? right : right === 'a' ? 'b' : 'a';
+      later(1000 + Math.random() * Math.max(1000, windowMs - 2000), () => say(i, side === 'a' ? (Math.random() < 0.7 ? '1' : s.question.a.name) : (Math.random() < 0.7 ? '2' : s.question.b.name)));
+    }
+  }
+
   // Fan Cards: test players say hi now and then, and sometimes ask for another card.
   let cardsLoop = null;
   function onCardsChange() {
@@ -48,6 +62,7 @@ export function createTestPlayers({ chat, trivia, cards }) {
   return {
     onTriviaChange,
     onCardsChange,
+    onFirstChange,
     setCount(n) {
       count = Math.max(0, Math.min(200, Math.round(+n) || 0));
       if (!count) {

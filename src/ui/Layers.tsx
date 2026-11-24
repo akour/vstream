@@ -7,18 +7,21 @@ import { CANVAS_H, CANVAS_W, type Fit, type Layer, type LayerPatch, type MediaLa
 import { Field, Icon, Seg, Switch, toast, useOutside, type IconName } from './kit';
 
 /* ---------- what can be added ---------- */
-export type SourceKey = 'media' | 'text' | 'camera' | 'screen' | 'image' | 'plugin' | 'trivia' | 'cards';
-export const TYPE_ICON: Record<SourceKey, IconName> = { media: 'video', text: 'text', camera: 'camera', screen: 'screen', image: 'image', plugin: 'globe', trivia: 'trivia', cards: 'cards' };
-export const TYPE_LABEL: Record<SourceKey, string> = { media: 'Video link', text: 'Text', camera: 'Camera', screen: 'Screen share', image: 'Image', plugin: 'Web page', trivia: 'Trivia', cards: 'Fan Cards' };
+export type SourceKey = 'media' | 'text' | 'camera' | 'screen' | 'image' | 'plugin' | 'trivia' | 'cards' | 'first';
+export const TYPE_ICON: Record<SourceKey, IconName> = { media: 'video', text: 'text', camera: 'camera', screen: 'screen', image: 'image', plugin: 'globe', trivia: 'trivia', cards: 'cards', first: 'first' };
+export const TYPE_LABEL: Record<SourceKey, string> = { media: 'Video link', text: 'Text', camera: 'Camera', screen: 'Screen share', image: 'Image', plugin: 'Web page', trivia: 'Trivia', cards: 'Fan Cards', first: 'Which Came First?' };
 const SOURCES: [SourceKey, string][] = [
   ['media', 'Twitch, YouTube or Kick link, or a video file'], ['text', 'Titles, calls to action, labels'], ['camera', 'A webcam on this computer'],
-  ['trivia', 'Chat answers A–D and climbs a leaderboard'], ['cards', 'Prints a trading card for each chatter'], ['image', 'PNG, JPG, GIF, WebP or SVG'],
+  ['trivia', 'Chat answers A–D and climbs a leaderboard'], ['first', 'Chat votes which came first: Sharks or Dinosaurs?'], ['cards', 'Prints a trading card for each chatter'], ['image', 'PNG, JPG, GIF, WebP or SVG'],
   ['plugin', 'Built-in widgets (ticker, alerts) or any web page'], ['screen', 'A window or screen of this computer'],
 ];
 export const QUICK_ADD: SourceKey[] = ['media', 'text', 'camera', 'trivia', 'cards'];
 
 export function addSource(key: SourceKey, sceneId?: string) {
   if (key === 'cards') return actions.addLayer('game', { game: 'cards', name: 'Fan Cards', background: '' }, sceneId);
+  if (key === 'first') {
+    return actions.addLayer('plugin', { pluginId: 'first', name: 'Which Came First?', params: { a: '#4f8bff', b: '#ff5f8f', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId);
+  }
   if (key === 'trivia') {
     return actions.addLayer('plugin', { pluginId: 'trivia', name: 'Trivia', params: { accent: '#6d8bff', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId);
   }
@@ -26,7 +29,7 @@ export function addSource(key: SourceKey, sceneId?: string) {
 }
 export function layerKey(l: Layer): SourceKey {
   if (l.type === 'game') return 'cards';
-  if (l.type === 'plugin') return l.pluginId === 'trivia' ? 'trivia' : 'plugin';
+  if (l.type === 'plugin') return l.pluginId === 'trivia' ? 'trivia' : l.pluginId === 'first' ? 'first' : 'plugin';
   return l.type;
 }
 

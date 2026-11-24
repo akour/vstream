@@ -1,0 +1,12 @@
+{
+  "name": "Which Came First?",
+  "description": "Chat votes 1 or 2 on which came first (Sharks or Dinosaurs?). Run it from the Which First? tab.",
+  "width": 1000,
+  "height": 1180,
+  "transparent": true,
+  "params": [
+    { "key": "a", "label": "Color for 1", "type": "color", "default": "#4f8bff" },
+    { "key": "b", "label": "Color for 2", "type": "color", "default": "#ff5f8f" },
+    { "key": "idle", "label": "When no game runs", "type": "select", "options": ["hide", "teaser"], "default": "teaser" }
+  ]
+}

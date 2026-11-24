@@ -1,0 +1,207 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --u: min(1vw, 0.85vh); --a: #4f8bff; --b: #ff5f8f; --gold: #ffcc4d; --card: rgba(11, 14, 28, .9); --line: rgba(255,255,255,.12); }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: calc(4 * var(--u)); display: flex; align-items: center; justify-content: center; }
+  .panel { position: relative; width: 94%; background: var(--card); border: calc(.3 * var(--u)) solid var(--line); border-radius: calc(5 * var(--u)); padding: calc(4.5 * var(--u));
+    box-sizing: border-box; box-shadow: 0 calc(3 * var(--u)) calc(9 * var(--u)) rgba(0,0,0,.5); animation: pop .4s cubic-bezier(.2,1.4,.4,1); overflow: hidden; }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); font-weight: 800; font-size: calc(3.3 * var(--u)); color: rgba(255,255,255,.7); }
+  .head > * { white-space: nowrap; }
+  .title { background: linear-gradient(90deg, var(--a), var(--b)); color: #fff; padding: calc(1.2 * var(--u)) calc(3.4 * var(--u)); border-radius: 99em; letter-spacing: .08em; font-weight: 900; white-space: nowrap; }
+  .ask { text-align: center; font-weight: 900; font-size: calc(6.4 * var(--u)); margin: calc(3.2 * var(--u)) 0 calc(3 * var(--u)); letter-spacing: -.01em; }
+  .vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: calc(2.4 * var(--u)); }
+  .vs > * { min-width: 0; }
+  .side { position: relative; border-radius: calc(4 * var(--u)); padding: calc(3.6 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); text-align: center;
+    background: rgba(255,255,255,.06); border: calc(.4 * var(--u)) solid rgba(255,255,255,.1); padding-top: calc(6 * var(--u)); transition: transform .5s, opacity .5s, box-shadow .5s, border-color .5s; }
+  .side.a { --c: var(--a); } .side.b { --c: var(--b); }
+  .num { position: absolute; top: calc(1.8 * var(--u)); left: calc(1.8 * var(--u)); width: calc(8 * var(--u)); height: calc(8 * var(--u)); border-radius: 50%; display: grid; place-items: center;
+    background: var(--c); font-weight: 900; font-size: calc(5 * var(--u)); box-shadow: 0 0 calc(3 * var(--u)) color-mix(in srgb, var(--c) 60%, transparent); }
+  .emoji { font-size: calc(19 * var(--u)); line-height: 1.1; filter: drop-shadow(0 calc(1.2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.5)); animation: bob 3s ease-in-out infinite; }
+  .side.b .emoji { animation-delay: -1.5s; }
+  @keyframes bob { 50% { transform: translateY(calc(-1.2 * var(--u))) rotate(-2deg); } }
+  .name { font-weight: 900; font-size: calc(5 * var(--u)); line-height: 1.1; margin-top: calc(1.6 * var(--u)); text-wrap: balance; }
+  .when { margin-top: calc(1.4 * var(--u)); font-weight: 800; font-size: calc(3.4 * var(--u)); color: rgba(255,255,255,.85); min-height: 1.2em; }
+  .orb { align-self: center; width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: calc(4 * var(--u));
+    background: #0b0e1c; border: calc(.4 * var(--u)) solid rgba(255,255,255,.2); }
+  .faces { display: flex; justify-content: center; gap: calc(-1.2 * var(--u)); margin-top: calc(2 * var(--u)); min-height: calc(7 * var(--u)); flex-wrap: wrap; }
+  .face { width: calc(6.6 * var(--u)); height: calc(6.6 * var(--u)); border-radius: 50%; border: calc(.4 * var(--u)) solid var(--c); background: #223 center/cover; margin-left: calc(-1.2 * var(--u));
+    display: grid; place-items: center; font-weight: 900; font-size: calc(3 * var(--u)); animation: in .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes in { from { transform: scale(0) translateY(calc(3 * var(--u))); } }
+  .tug { position: relative; display: flex; height: calc(7 * var(--u)); border-radius: 99em; overflow: hidden; margin-top: calc(3.6 * var(--u)); background: rgba(255,255,255,.08); font-weight: 900; font-size: calc(3.8 * var(--u)); }
+  .tug > div { display: flex; align-items: center; padding: 0 calc(2.6 * var(--u)); transition: flex-grow .8s cubic-bezier(.3,1.3,.5,1); min-width: 0; white-space: nowrap; }
+  .tug .ta { background: linear-gradient(90deg, color-mix(in srgb, var(--a) 70%, #000), var(--a)); }
+  .tug .tb { background: linear-gradient(90deg, var(--b), color-mix(in srgb, var(--b) 70%, #000)); justify-content: flex-end; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: calc(2.6 * var(--u)); font-weight: 800; font-size: calc(3.6 * var(--u)); color: rgba(255,255,255,.85); }
+  .clock { font-variant-numeric: tabular-nums; }
+  .track { height: calc(1.6 * var(--u)); border-radius: 99em; background: rgba(255,255,255,.1); margin-top: calc(2 * var(--u)); overflow: hidden; }
+  .fill { height: 100%; background: linear-gradient(90deg, var(--a), var(--b)); border-radius: 99em; transition: width .25s linear; }
+  .hint { text-align: center; margin-top: calc(2.2 * var(--u)); font-weight: 800; font-size: calc(3.8 * var(--u)); color: var(--gold); animation: pop .4s; }
+  .last { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: calc(36 * var(--u)); font-weight: 900; color: rgba(255,255,255,.14); animation: beat 1s infinite; }
+  @keyframes beat { 0% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  /* reveal */
+  .side.win { border-color: var(--gold); box-shadow: 0 0 calc(5 * var(--u)) rgba(255, 204, 77, .55), inset 0 0 calc(4 * var(--u)) rgba(255, 204, 77, .25); transform: scale(1.04); }
+  .side.lose { opacity: .45; transform: scale(.96); }
+  .ribbon { position: absolute; top: calc(-1.6 * var(--u)); left: 50%; transform: translateX(-50%); background: var(--gold); color: #1d1500; padding: calc(.8 * var(--u)) calc(2.6 * var(--u));
+    border-radius: 99em; font-weight: 900; font-size: calc(3 * var(--u)); letter-spacing: .06em; white-space: nowrap; animation: pop .5s .2s both; }
+  .fact { text-align: center; margin-top: calc(3.4 * var(--u)); font-weight: 700; font-size: calc(4 * var(--u)); line-height: 1.3; color: rgba(255,255,255,.92); text-wrap: balance; }
+  .won { text-align: center; margin-top: calc(2.2 * var(--u)); font-weight: 800; font-size: calc(3.6 * var(--u)); color: var(--gold); }
+  .conf { position: absolute; top: -5%; width: calc(1.8 * var(--u)); height: calc(3 * var(--u)); border-radius: calc(.4 * var(--u)); opacity: .95; animation: fall linear forwards; pointer-events: none; }
+  @keyframes fall { to { transform: translateY(calc(130 * var(--u))) rotate(720deg); opacity: .9; } }
+  /* leaderboard + teaser */
+  .lb { display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
+  .row { display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(2.4 * var(--u)) calc(3 * var(--u)); border-radius: calc(3 * var(--u)); background: rgba(255,255,255,.07); font-size: calc(4.8 * var(--u)); font-weight: 800; animation: pop .4s both; }
+  .row .face { margin: 0; width: calc(8 * var(--u)); height: calc(8 * var(--u)); --c: var(--gold); }
+  .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .pts { color: var(--gold); }
+  [hidden] { display: none !important; }
+  .center { text-align: center; }
+  .big { font-size: calc(9 * var(--u)); font-weight: 900; margin-top: calc(3 * var(--u)); }
+  .sub { font-size: calc(4.4 * var(--u)); color: rgba(255,255,255,.75); font-weight: 600; margin-top: calc(2 * var(--u)); }
+  .tease { font-size: calc(17 * var(--u)); margin-top: calc(3 * var(--u)); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  for (const k of ['a', 'b']) if (params.get(k)) document.documentElement.style.setProperty(`--${k}`, params.get(k));
+  const showTeaser = params.get('idle') !== 'hide';
+  const root = document.getElementById('root');
+  let state = null, offset = 0, lastKey = '', confettiFor = '';
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Profile pictures come through the backend (so the canvas stays drawable).
+  const pic = (p) => (p && /^https:\/\//.test(p) ? `/api/avatar?u=${encodeURIComponent(p)}` : '');
+  const face = (v) => { const u = pic(v.photo); return `<span class="face" title="${esc(v.name)}" style="${u ? `background-image:url('${u}')` : ''}">${u ? '' : esc((v.name || '?')[0].toUpperCase())}</span>`; };
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  function panel(inner, key) {
+    root.innerHTML = `<div class="panel">${inner}</div>`;
+    lastKey = key;
+    fit(root.firstChild);
+  }
+  function fit(el) {
+    el.style.zoom = '';
+    const h = el.getBoundingClientRect().height, room = window.innerHeight * 0.98;
+    if (h > room) el.style.zoom = String(room / h);
+  }
+  function confetti() {
+    const el = root.firstChild;
+    if (!el) return;
+    const colors = ['#ffcc4d', getComputedStyle(document.documentElement).getPropertyValue('--a'), getComputedStyle(document.documentElement).getPropertyValue('--b'), '#7cf5c4', '#ffffff'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('i');
+      c.className = 'conf';
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = `${1.8 + Math.random() * 1.8}s`;
+      c.style.animationDelay = `${Math.random() * 0.6}s`;
+      el.appendChild(c);
+    }
+  }
+  const head = (s, label) => `<div class="head"><span class="title">WHICH CAME FIRST?</span><span>${esc(label ?? `${s.question?.pack || ''} · #${s.round}`)}</span></div>`;
+  function sides(s, opts = {}) {
+    const q = s.question, recent = s.recent || [];
+    const side = (k, n) => {
+      const cls = opts.reveal ? (q.first === k ? ' win' : ' lose') : '';
+      const faces = opts.reveal ? '' : `<div class="faces" id="faces-${k}"></div>`;
+      return `<div class="side ${k}${cls}">${opts.reveal && q.first === k ? '<span class="ribbon">CAME FIRST</span>' : ''}<span class="num">${n}</span>
+        <div class="emoji">${esc(q[k].emoji)}</div><div class="name">${esc(q[k].name)}</div><div class="when">${opts.reveal ? esc(q[k].when) : ''}</div>${faces}</div>`;
+    };
+    return `<div class="vs">${side('a', 1)}<div class="orb">VS</div>${side('b', 2)}</div>`;
+  }
+  const tug = () => `<div class="tug"><div class="ta" id="ta" style="flex-grow:50"></div><div class="tb" id="tb" style="flex-grow:50"></div></div>`;
+  const $ = (id) => document.getElementById(id);
+  /** Votes, clock, hint and faces change in place, so the bar slides and only new faces pop in. */
+  function patchQuestion(s, now) {
+    const { a, b } = s.votes, total = a + b, pa = total ? Math.round((a / total) * 100) : 50;
+    $('ta').style.flexGrow = Math.max(pa, 8); $('ta').textContent = total ? `${pa}%` : '';
+    $('tb').style.flexGrow = Math.max(100 - pa, 8); $('tb').textContent = total ? `${100 - pa}%` : '';
+    const left = s.closesAt - now, all = s.roundSeconds * 1000;
+    $('fill').style.width = `${Math.max(0, Math.min(100, (left / all) * 100))}%`;
+    $('clock').textContent = `⏱ ${left > 0 ? clock(left) : 'last votes…'}`;
+    $('count').textContent = `${s.voters} vote${s.voters === 1 ? '' : 's'} · type 1 or 2`;
+    const half = left < all / 2 && left > 15_000;
+    $('hint').hidden = !half;
+    if (half) $('hint').textContent = `Halfway! ${a >= b ? '1' : '2'} is ahead… are you sure? 🤔`;
+    const last = left > 0 && left <= 10_000;
+    $('last').hidden = !last;
+    if (last) $('last').textContent = Math.ceil(left / 1000);
+    for (const k of ['a', 'b']) {
+      const box = $(`faces-${k}`), want = (s.recent || []).filter((r) => r.side === k).slice(0, 6);
+      const names = want.map((r) => r.name);
+      for (const el of [...box.children]) if (!names.includes(el.dataset.name)) el.remove();
+      for (const r of [...want].reverse()) {
+        if ([...box.children].some((el) => el.dataset.name === r.name)) continue;
+        const t = document.createElement('template');
+        t.innerHTML = face(r);
+        t.content.firstChild.dataset.name = r.name;
+        box.prepend(t.content.firstChild);
+      }
+    }
+  }
+
+  function render() {
+    const s = state;
+    if (!s) return;
+    const now = Date.now() + offset;
+    switch (s.phase) {
+      case 'idle':
+        if (!showTeaser) { root.innerHTML = ''; lastKey = ''; return; }
+        if (lastKey === 'idle') return;
+        return panel(`<div class="center"><span class="title">WHICH CAME FIRST?</span><div class="tease">🦈 🆚 🦖</div>
+          <div class="big">Starting soon!</div><div class="sub">Vote 1 or 2 in chat</div></div>`, 'idle');
+      case 'question': {
+        const key = `q${s.round}`;
+        if (lastKey !== key) {
+          panel(`${head(s)}<div class="ask">Which came first?</div>${sides(s)}${tug()}
+            <div class="track"><div class="fill" id="fill"></div></div>
+            <div class="foot"><span class="clock" id="clock"></span><span id="count"></span></div>
+            <div class="hint" id="hint" hidden></div><div class="last" id="last" hidden></div>`, key);
+        }
+        patchQuestion(s, now);
+        return;
+      }
+      case 'reveal': {
+        const r = s.result, key = `r${s.round}`;
+        const right = r.first === 'a' ? r.a : r.b, total = r.a + r.b;
+        if (lastKey === key) return;
+        const won = r.winnerCount ? `🎉 ${r.winnerCount} got it: ${r.winners.slice(0, 4).map((w) => `${esc(w.name)} +${w.gained}${w.streak > 1 ? ` 🔥${w.streak}` : ''}`).join(' · ')}${r.winnerCount > 4 ? ' …' : ''}`
+          : total ? 'Nobody got it this time! 😱' : 'No votes this round';
+        panel(`${head(s)}<div class="ask">${esc(s.question[r.first].name)} came first!</div>${sides(s, { reveal: true })}
+          <div class="tug"><div class="ta" style="flex-grow:${Math.max(total ? (r.a / total) * 100 : 50, 8)}">${total ? `${Math.round((r.a / total) * 100)}%` : ''}</div><div class="tb" style="flex-grow:${Math.max(total ? (r.b / total) * 100 : 50, 8)}">${total ? `${Math.round((r.b / total) * 100)}%` : ''}</div></div>
+          <div class="fact">💡 ${esc(s.question.fact)}</div><div class="won">${won}</div>`, key);
+        if (confettiFor !== key) { confettiFor = key; if (right) confetti(); }
+        return;
+      }
+      case 'leaderboard': {
+        if (lastKey === `lb${s.round}`) { const n = $('next'); if (n) n.textContent = `Next question in ${clock(s.phaseEndsAt - now)}`; return; }
+        const rows = s.leaderboard || [];
+        const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
+        return panel(`${head(s, `after round ${s.round}`)}<div class="ask">Leaderboard</div>
+          ${rows.length ? `<div class="lb">${rows.map((r, i) => `<div class="row" style="animation-delay:${i * 80}ms"><span>${medal(i)}</span>${face(r)}<span class="nm">${esc(r.name)}</span><span class="pts">${r.points}</span></div>`).join('')}</div>`
+            : '<div class="sub center">No points yet: vote next round!</div>'}
+          <div class="sub center" id="next">Next question in ${clock(s.phaseEndsAt - now)}</div>`, `lb${s.round}`);
+      }
+    }
+  }
+
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/events?role=overlay`);
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type !== 'first') return;
+      state = msg.state;
+      offset = state.serverNow - Date.now();
+      render();
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  connect();
+  setInterval(render, 250); // countdown
+</script>
+</body>
+</html>

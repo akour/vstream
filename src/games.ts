@@ -82,6 +82,25 @@ export interface StatsState {
 }
 export interface ChatMsg { id: string; author: string; authorId?: string; photo?: string; role?: '' | 'host' | 'mod' | 'member'; text: string; at: number; source: string }
 
+export interface FirstSide { name: string; emoji: string; when?: string }
+export interface FirstState {
+  phase: 'idle' | 'question' | 'reveal' | 'leaderboard';
+  round: number;
+  serverNow: number;
+  closesAt: number;
+  phaseEndsAt: number;
+  roundSeconds: number;
+  question: { a: FirstSide; b: FirstSide; pack: string; first?: 'a' | 'b'; fact?: string } | null;
+  votes: { a: number; b: number };
+  voters: number;
+  result: { first: 'a' | 'b'; winnerCount: number; a: number; b: number } | null;
+  leaderboard: { name: string; photo: string; points: number; correct: number; best: number }[];
+  players: number;
+  settings: { roundSeconds: number; delaySeconds: number; packs: string[] };
+  packs: Record<string, string>;
+  testPlayers: number;
+}
+let first: FirstState | null = null;
 let trivia: TriviaState | null = null;
 let cards: CardsState | null = null;
 let youtube: YoutubeStatus | null = null;
@@ -94,6 +113,7 @@ const notify = () => listeners.forEach((l) => l());
 const sub = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
 export const useTrivia = () => useSyncExternalStore(sub, () => trivia);
+export const useFirst = () => useSyncExternalStore(sub, () => first);
 export const useCards = () => useSyncExternalStore(sub, () => cards);
 export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
@@ -114,6 +134,8 @@ function connect() {
     if (msg.type === 'cards') {
       onCardsState(msg.state);
       cards = msg.state;
+    } else if (msg.type === 'first') {
+      first = msg.state;
     } else if (msg.type === 'trivia') {
       trivia = msg.state;
       offset = msg.state.serverNow - Date.now();

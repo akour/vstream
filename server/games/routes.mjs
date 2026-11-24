@@ -5,6 +5,7 @@ import { createYoutube } from '../youtube.mjs';
 import { createOpenTdb } from './opentdb.mjs';
 import { createTrivia } from './trivia.mjs';
 import { createCards } from './cards.mjs';
+import { createFirst } from './first.mjs';
 import { createStats } from '../stats.mjs';
 
 /**
@@ -33,7 +34,16 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     for (const [ws, role] of clients) if (role === 'studio') send(ws, msg);
   }
 
-  players = createTestPlayers({ chat, trivia, cards });
+  // Which Came First?: every page (overlay and studio) gets the same state; the answer stays hidden until the reveal.
+  const first = await createFirst({ chat, onChange: () => { players?.onFirstChange(); broadcastFirst(); } });
+  const firstMsg = () => ({ type: 'first', state: { ...first.state(), testPlayers: players?.count() ?? 0 } });
+  function broadcastFirst() {
+    const msg = firstMsg();
+    for (const [ws] of clients) send(ws, msg);
+  }
+  setInterval(() => clients.size && broadcastFirst(), 5000).unref(); // keeps countdowns honest
+
+  players = createTestPlayers({ chat, trivia, cards, first });
 
   let youtube = null; // onChange can fire before createYoutube resolves
   youtube = await createYoutube({ chat, baseUrl, onChange: () => youtube && broadcastStudio({ type: 'youtube', status: youtube.status() }) });
@@ -65,6 +75,12 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   r.post('/trivia/stop', (_req, res) => { trivia.stop(); res.json({ ok: true }); });
   r.post('/trivia/reset-scores', (_req, res) => { trivia.resetScores(); res.json({ ok: true }); });
   r.put('/trivia/settings', json, (req, res) => res.json(trivia.updateSettings(req.body || {})));
+  r.get('/first', (_req, res) => res.json(firstMsg().state));
+  r.post('/first/start', (_req, res) => { first.start(); res.json({ ok: true }); });
+  r.post('/first/next', (_req, res) => { first.next(); res.json({ ok: true }); });
+  r.post('/first/stop', (_req, res) => { first.stop(); res.json({ ok: true }); });
+  r.post('/first/reset-scores', (_req, res) => { first.resetScores(); res.json({ ok: true }); });
+  r.put('/first/settings', json, (req, res) => res.json(first.updateSettings(req.body || {})));
   r.post('/cards/start', (_req, res) => { cards.start(); res.json({ ok: true }); });
   r.post('/cards/stop', (_req, res) => { cards.stop(); res.json({ ok: true }); });
   r.post('/cards/reset', (_req, res) => { cards.reset(); res.json({ ok: true }); });
@@ -74,6 +90,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     const n = players.setCount(req.body?.count);
     broadcastTrivia();
     broadcastCards();
+    broadcastFirst();
     res.json({ count: n });
   });
   app.use('/api/games', r);
@@ -150,6 +167,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       ws.on('close', () => clients.delete(ws));
       ws.on('error', () => {});
       send(ws, { type: 'trivia', state: role === 'studio' ? { ...trivia.studioState(), testPlayers: players.count() } : trivia.publicState() });
+      send(ws, firstMsg());
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
         send(ws, cardsMsg());
