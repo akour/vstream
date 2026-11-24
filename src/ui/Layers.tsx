@@ -31,17 +31,86 @@ export function layerKey(l: Layer): SourceKey {
 }
 
 /* ---------- layers list ---------- */
-function LayerRow({ l }: { l: Layer }) {
+interface RowDrag {
+  /** Starts a drag from this row (whole row with a mouse, the grip with touch or pen). */
+  start: (e: React.PointerEvent, id: string, fromGrip: boolean) => void;
+  dragging: boolean;
+  /** The drop line is drawn above this row (or below the last one). */
+  dropAbove: boolean;
+  dropBelow: boolean;
+}
+
+function LayerRow({ l, drag, onMove }: { l: Layer; drag: RowDrag; onMove: (dir: -1 | 1) => void }) {
   const sel = useStore((s) => s.selectedLayerId === l.id);
+  const cls = `layer-row${sel ? ' sel' : ''}${l.visible ? '' : ' hidden'}${drag.dragging ? ' dragging' : ''}${drag.dropAbove ? ' drop-above' : ''}${drag.dropBelow ? ' drop-below' : ''}`;
   return (
-    <li className={`layer-row${sel ? ' sel' : ''}${l.visible ? '' : ' hidden'}`}>
-      <button className="layer-hit" onClick={() => actions.selectLayer(sel ? null : l.id)} aria-pressed={sel}>
+    <li className={cls} data-layer={l.id} onPointerDown={(e) => drag.start(e, l.id, false)}>
+      <span className="layer-grip" onPointerDown={(e) => { e.stopPropagation(); drag.start(e, l.id, true); }} title="Drag to reorder" aria-hidden="true"><Icon n="grip" s={14} /></span>
+      <button className="layer-hit" onClick={() => !dragJustEnded() && actions.selectLayer(sel ? null : l.id)} aria-pressed={sel}
+        title="Drag to reorder (Alt + ↑/↓ with the keyboard)"
+        onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); onMove(e.key === 'ArrowUp' ? 1 : -1); } }}>
         <span className="layer-ico"><Icon n={TYPE_ICON[layerKey(l)]} s={15} /></span><span className="layer-name">{l.name}</span>
       </button>
       <button className="icon-btn" onClick={() => actions.updateLayer(l.id, { visible: !l.visible })} aria-label={(l.visible ? 'Hide ' : 'Show ') + l.name} title={l.visible ? 'Hide' : 'Show'}><Icon n={l.visible ? 'eye' : 'eyeOff'} s={16} /></button>
       <button className={`icon-btn${l.locked ? ' on' : ''}`} onClick={() => actions.updateLayer(l.id, { locked: !l.locked })} aria-label={(l.locked ? 'Unlock ' : 'Lock ') + l.name} title={l.locked ? 'Unlock' : 'Lock'}><Icon n={l.locked ? 'lock' : 'unlock'} s={16} /></button>
+      <button className="icon-btn danger row-del" onClick={() => { actions.removeLayer(l.id); toast(`Removed ${l.name}`); }} aria-label={`Remove ${l.name}`} title="Remove (Delete)"><Icon n="trash" s={16} /></button>
     </li>
   );
+}
+
+// A drag that just ended must not also count as a click on the row.
+let dragEndedAt = 0;
+const dragJustEnded = () => performance.now() - dragEndedAt < 250;
+
+/** Drag rows to reorder them. The list shows the top of the stack first. */
+function useLayerDrag(list: Layer[], listRef: React.RefObject<HTMLUListElement | null>) {
+  const [state, setState] = useState<{ id: string; over: number } | null>(null);
+  function start(e: React.PointerEvent, id: string, fromGrip: boolean) {
+    if (e.button !== 0) return;
+    if (!fromGrip && e.pointerType !== 'mouse') return; // touch: only the grip, so the list still scrolls
+    if (!fromGrip && (e.target as HTMLElement).closest('.icon-btn')) return;
+    const from = list.findIndex((l) => l.id === id);
+    const y0 = e.clientY;
+    let active = false;
+    let over = from;
+    const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>('[data-layer]') ?? [])];
+    const move = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.abs(ev.clientY - y0) < 5) return;
+        active = true;
+        document.body.classList.add('dragging-layer');
+      }
+      ev.preventDefault();
+      // Insertion point: before the first row whose middle is below the pointer.
+      const rs = rows();
+      over = rs.findIndex((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (over < 0) over = rs.length;
+      setState({ id, over });
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      document.body.classList.remove('dragging-layer');
+      setState(null);
+      if (!active) return;
+      dragEndedAt = performance.now();
+      const to = over > from ? over - 1 : over; // final position in the list
+      if (to !== from) actions.reorderLayer(id, list.length - 1 - to); // list is top-first; layers are bottom-first
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+  return (l: Layer, i: number): RowDrag => {
+    const showLine = state && state.over !== list.findIndex((x) => x.id === state.id) && state.over !== list.findIndex((x) => x.id === state.id) + 1;
+    return {
+      start,
+      dragging: state?.id === l.id,
+      dropAbove: Boolean(showLine && state!.over === i),
+      dropBelow: Boolean(showLine && state!.over === list.length && i === list.length - 1),
+    };
+  };
 }
 
 export function LayersPanel() {
@@ -50,6 +119,8 @@ export function LayersPanel() {
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setAdding(false), adding);
   const list = [...scene.layers].reverse();
+  const listRef = useRef<HTMLUListElement>(null);
+  const rowDrag = useLayerDrag(list, listRef);
   return (
     <section className="sec layers" aria-label="Layers">
       <div className="sec-head">
@@ -67,7 +138,7 @@ export function LayersPanel() {
           )}
         </div>
       </div>
-      {list.length ? <ul className="layer-list">{list.map((l) => <LayerRow key={l.id} l={l} />)}</ul> : <p className="muted small">Nothing in {scene.name} yet. Add a video link, text, your camera or a game.</p>}
+      {list.length ? <ul className="layer-list" ref={listRef}>{list.map((l, i) => <LayerRow key={l.id} l={l} drag={rowDrag(l, i)} onMove={(dir) => actions.moveLayer(l.id, dir)} />)}</ul> : <p className="muted small">Nothing in {scene.name} yet. Add a video link, text, your camera or a game.</p>}
     </section>
   );
 }
@@ -304,20 +375,13 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
 }
 
 export function PropsPanel() {
-  const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
   const layer = useStore((s) => findScene(s.project, editingSceneId(s.project)).layers.find((l) => l.id === s.selectedLayerId));
   if (!layer) return <SceneProps />;
   const set = (p: LayerPatch) => actions.updateLayer(layer.id, p);
-  const i = scene.layers.findIndex((l) => l.id === layer.id);
   return (
     <section className="sec props" aria-label="Properties">
       <div className="sec-head">
         <span className="label">{TYPE_LABEL[layerKey(layer)]}</span>
-        <div className="row-actions">
-          <button className="icon-btn" onClick={() => actions.moveLayer(layer.id, 1)} disabled={i === scene.layers.length - 1} title="Bring forward" aria-label="Bring forward"><Icon n="up" s={16} /></button>
-          <button className="icon-btn" onClick={() => actions.moveLayer(layer.id, -1)} disabled={i === 0} title="Send backward" aria-label="Send backward"><Icon n="down" s={16} /></button>
-          <button className="icon-btn danger" onClick={() => { actions.removeLayer(layer.id); toast(`Removed ${layer.name}`); }} title="Remove (Delete)" aria-label={`Remove ${layer.name}`}><Icon n="trash" s={16} /></button>
-        </div>
       </div>
       <div className="form">
         <Field label="Name"><input value={layer.name} onChange={(e) => set({ name: e.target.value })} aria-label="Layer name" /></Field>

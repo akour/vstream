@@ -10,6 +10,10 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.11.3 — Drag layers to reorder (2026-11-24)
+- Drag a layer in the list to move it up or down the stack. With a mouse, drag the row; on touch, drag the grip on its left. A line shows where it will land. Alt + ↑/↓ moves the focused layer with the keyboard.
+- The up/down/remove buttons are gone from the properties header. Remove is now the 🗑 in the layer's row (on hover, or on the selected row); the Delete key still works.
+
 ## 0.11.2 — Tidy header (2026-11-24)
 - While live, the stats sit in the same row as "Studio mode" and "Shorts safe zones": one calm row instead of two stacked ones that touched each other. On narrower windows the stats get their own line with proper spacing.
 - Fix: installers treated every release as a dependency change (the version number inside the lock file changes), so the studio part couldn't update during a stream. They now compare only the dependencies.

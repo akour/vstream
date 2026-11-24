@@ -294,6 +294,19 @@ details.more[open] summary { margin-bottom: 12px; }
 .layer-ico { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: var(--raised); color: var(--text-2); flex: none; }
 .layer-row.sel .layer-ico { background: var(--cue); color: var(--cue-ink); }
 .layer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Reordering by drag: a grip (shown on hover, always on touch), a drop line, the lifted row. */
+.layer-row { position: relative; }
+.layer-grip { display: grid; place-items: center; width: 14px; margin-left: 2px; color: var(--text-3); cursor: grab; touch-action: none; opacity: 0; transition: opacity .12s; flex: none; }
+.layer-row:hover .layer-grip, .layer-row.sel .layer-grip { opacity: .7; }
+@media (hover: none) { .layer-grip { opacity: .55; width: 22px; } }
+.layer-row.dragging { opacity: .45; }
+.layer-row.drop-above::before, .layer-row.drop-below::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: var(--cue); pointer-events: none; }
+.layer-row.drop-above::before { top: -2px; }
+.layer-row.drop-below::after { bottom: -2px; }
+body.dragging-layer, body.dragging-layer * { cursor: grabbing !important; user-select: none; }
+/* Remove sits in the row: on hover, or on the selected row. */
+.layer-row .row-del { display: none; }
+.layer-row:hover .row-del, .layer-row.sel .row-del { display: grid; }
 .row-actions { display: flex; gap: 2px; }
 .tabs { display: flex; gap: 2px; padding: 6px 12px 0; border-bottom: 1px solid var(--line); flex: none; }
 .tab { position: relative; height: 42px; padding: 0 12px; font-weight: 600; color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; }

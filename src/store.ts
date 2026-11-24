@@ -240,6 +240,17 @@ export const actions = {
     updateProject((p) => ({ ...p, scenes: p.scenes.map((sc) => (sc.layers.some((l) => l.id === id) ? { ...sc, layers: sc.layers.filter((l) => l.id !== id) } : sc)) }));
     setState((s) => ({ ...s, selectedLayerId: s.selectedLayerId === id ? null : s.selectedLayerId }));
   },
+  /** Moves a layer of the scene being edited to a position in its stack (0 = bottom, drawn first). */
+  reorderLayer(id: string, toIndex: number) {
+    updateScene(editingSceneId(state.project), (sc) => {
+      const from = sc.layers.findIndex((l) => l.id === id);
+      if (from < 0) return sc;
+      const layers = [...sc.layers];
+      const [l] = layers.splice(from, 1);
+      layers.splice(Math.max(0, Math.min(toIndex, layers.length)), 0, l);
+      return { ...sc, layers };
+    });
+  },
   /** dir +1 = toward the top of the stack (drawn later). */
   moveLayer(id: string, dir: -1 | 1) {
     updateScene(editingSceneId(state.project), (sc) => {
