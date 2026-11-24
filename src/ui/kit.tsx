@@ -166,9 +166,10 @@ export function Meter({ channel }: { channel: string }) {
 }
 
 /** Sizes a 9:16 stage to fit its box; children get the stage width in px. */
-export function FitStage({ children }: { children: (sw: number) => ReactNode }) {
+/** Fits a 9:16 picture in the space left; `reserve` keeps room (px) for a label stuck to it. */
+export function FitStage({ children, reserve = 0 }: { children: (sw: number) => ReactNode; reserve?: number }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
-  const sw = Math.floor(Math.max(0, Math.min(w, (h * 9) / 16)));
+  const sw = Math.floor(Math.max(0, Math.min(w, ((h - reserve) * 9) / 16)));
   return <div className="fit" ref={ref}>{sw > 20 && children(sw)}</div>;
 }
 /** A small live picture of a scene. */

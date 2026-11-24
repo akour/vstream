@@ -10,6 +10,17 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.15.0 — UX pass (2026-11-24)
+
+- Light theme is a mid-grey desk instead of white paper: panels, cards and borders now separate clearly, and all grey text is readable (4.5:1 or better). Dark theme's faintest grey is a little brighter too.
+- The right panel is Sources · Chat · Games. The three games sit together under Games (Trivia, Which first, Fan Cards) with a dot when one is running.
+- The phone's Games tab now has Which Came First? too (it was missing).
+- Monitor labels sit right on top of their monitor, and the Preview monitor has its green outline in studio mode.
+- Shorts safe zones are a light dashed guide instead of a hatched curtain over the picture.
+- The audio strip fits the window (no sideways scrolling); "Turn on sound" is a small chip under "On-air audio".
+- Phone Edit tab: layers, scene settings and audio no longer overlap; the audio channels stack.
+- Narrow windows: the Transition button no longer clips.
+
 ## 0.14.0 — Website look (2026-11-24)
 
 - The studio now looks like the vStream website:

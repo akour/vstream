@@ -3,9 +3,9 @@ import { useChatLog } from '../games';
 import { actions, previewDiffers, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
 import { Insights } from './Insights';
-import { FitStage, Icon, Seg, Switch, Thumb, openSheet, useLocal, type IconName } from './kit';
+import { FitStage, Icon, Switch, Thumb, openSheet, useLocal, type IconName } from './kit';
 import { LayersPanel, PropsPanel } from './Layers';
-import { LivePanel } from './Live';
+import { GamesPanel, LivePanel } from './Live';
 import { TransitionPicker } from './Scenes';
 import { EditStage, ProgramStage, StatsStrip, StreamAlerts, useSafeZones } from './Stage';
 import { EngineChip, LiveControl } from './TopBar';
@@ -16,7 +16,6 @@ const TABS: [Tab, string, IconName, Mode][] = [['scenes', 'Scenes', 'scenes', 's
 /** Phones: the stream on top, one job per tab below. Works as a remote for the engine. */
 export function MobileStudio() {
   const [tab, setTabRaw] = useLocal<Tab>('vss.mtab', 'scenes');
-  const [game, setGame] = useLocal<'trivia' | 'cards'>('vss.mgame', 'trivia');
   const mode = useStore((s) => s.mode);
   const scenes = useStore((s) => s.project.scenes);
   const liveId = useStore((s) => s.project.liveSceneId);
@@ -73,8 +72,7 @@ export function MobileStudio() {
   } else if (tab === 'games') {
     panel = (
       <>
-        <div className="m-games-seg"><Seg size="full" value={game} label="Game" onChange={setGame} options={[['trivia', 'Trivia', 'trivia'], ['cards', 'Fan Cards', 'cards']]} /></div>
-        <LivePanel only={game} />
+        <GamesPanel />
       </>
     );
   } else if (tab === 'chat') panel = <LivePanel only="chat" />;

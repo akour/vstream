@@ -14,6 +14,8 @@ function StageCanvas({ kind }: { kind: 'program' | 'target' }) {
   useEffect(() => attachView(ref.current!, kind), [kind]);
   return <canvas ref={ref} className="stage-canvas" />;
 }
+/** Height of a monitor's label plus its gap (keep in step with .mon-label and .mon in styles.css). */
+const LABEL_H = 34;
 const stageBox = (sw: number) => ({ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 });
 
 /** Where YouTube's own buttons, title and chat sit over a vertical live. */
@@ -35,6 +37,7 @@ interface Drag { id: string; mode: 'move' | Handle; x0: number; y0: number; orig
 export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
   const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
   const onAir = useStore((s) => s.project.liveSceneId === editingSceneId(s.project));
+  const studio = useStore((s) => s.project.studioMode);
   const selectedId = useStore((s) => s.selectedLayerId);
   const overlay = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -97,7 +100,7 @@ export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
   }
 
   return (
-    <div className={`stage${onAir ? ' tally' : ''}`} style={stageBox(sw)}>
+    <div className={`stage${onAir ? ' tally' : studio ? ' next' : ''}`} style={stageBox(sw)}>
       <StageCanvas kind="target" />
       {safe && SAFE.map((z) => <div key={z.label} className="safe" style={{ left: z.x * scale, top: z.y * scale, width: z.w * scale, height: z.h * scale }}><span>{z.label}</span></div>)}
       <div ref={overlay} className="ov" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
@@ -195,26 +198,32 @@ export function StudioCenter() {
       </div>
       {studio ? (
         <div className="studio-row">
-          <div className="mon">
-            <div className="mon-label"><span className="chip next xs">Preview</span><strong>{preview.name}</strong></div>
-            <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
-          </div>
+          <FitStage reserve={LABEL_H}>{(sw) => (
+            <div className="mon">
+              <div className="mon-label"><span className="chip next xs">Preview</span><strong>{preview.name}</strong></div>
+              <EditStage sw={sw} safe={safe} />
+            </div>
+          )}</FitStage>
           <div className="trans-col">
             <button className="btn primary trans-btn" onClick={actions.transitionPreview} disabled={transitioning || !pending} title={pending ? 'Put the Preview scene on air (Space)' : 'Nothing new in Preview'}>Transition <Icon n="chevron" s={16} /></button>
             <TransitionPicker vertical />
             <kbd>Space</kbd>
           </div>
-          <div className="mon">
-            <div className="mon-label"><span className="chip tally xs"><span className="dot" />Program</span><strong>{live.name}</strong></div>
-            <FitStage>{(sw) => <ProgramStage sw={sw} />}</FitStage>
-          </div>
+          <FitStage reserve={LABEL_H}>{(sw) => (
+            <div className="mon">
+              <div className="mon-label"><span className="chip tally xs"><span className="dot" />Program</span><strong>{live.name}</strong></div>
+              <ProgramStage sw={sw} />
+            </div>
+          )}</FitStage>
         </div>
       ) : (
         <div className="studio-row single">
-          <div className="mon">
-            <div className="mon-label"><span className="chip tally xs"><span className="dot" />Live</span><strong>{live.name}</strong><span className="muted small">edits go straight to the stream</span></div>
-            <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
-          </div>
+          <FitStage reserve={LABEL_H}>{(sw) => (
+            <div className="mon">
+              <div className="mon-label"><span className="chip tally xs"><span className="dot" />Live</span><strong>{live.name}</strong><span className="muted small">edits go straight to the stream</span></div>
+              <EditStage sw={sw} safe={safe} />
+            </div>
+          )}</FitStage>
         </div>
       )}
     </div>

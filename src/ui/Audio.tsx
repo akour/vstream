@@ -35,8 +35,10 @@ export function AudioStrip() {
   const off = audioState() !== 'running';
   return (
     <div className="mixer" aria-label="Audio">
-      <span className="label">Audio · on air</span>
-      {off && <button className="btn sm" onClick={() => startAudio()} title="Browsers start sound only after a click">Turn on sound</button>}
+      <div className="mixer-head">
+        <span className="label">On-air audio</span>
+        {off && <button className="chip warn" onClick={() => startAudio()} title="Browsers start sound only after a click: until then the meters stay still and you can't listen in"><Icon n="volOff" s={13} />Turn on sound</button>}
+      </div>
       <div className="mixer-chans">
         <Channel id={MIC_CHANNEL} name="Microphone" icon="mic" volume={mic.volume} muted={mic.muted}
           onVolume={(volume) => actions.setMic({ volume })} onMute={() => actions.setMic({ muted: !mic.muted })}

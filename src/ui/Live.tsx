@@ -320,30 +320,62 @@ function FirstPanel() {
   );
 }
 
-export type LiveTab = 'chat' | 'trivia' | 'cards' | 'first';
-type SideTab = LiveTab | 'sources';
-/** The right side of the studio: Sources (layers and properties) next to the live tools. */
-export function LivePanel({ only, sources }: { only?: LiveTab; sources?: React.ReactNode }) {
-  const [saved, setTab] = useLocal<SideTab>('vss.liveTab', sources ? 'sources' : 'chat');
-  const tab: SideTab = saved === 'sources' && !sources ? 'chat' : saved;
-  const log = useChatLog();
+export type GameTab = 'trivia' | 'first' | 'cards';
+export type LiveTab = 'chat' | GameTab;
+type SideTab = 'sources' | 'chat' | 'games';
+
+/** Which games are running right now, for the little dots on the tabs. */
+function useGameActivity() {
   const t = useTrivia();
   const c = useCards();
   const f = useFirst();
+  return {
+    trivia: !!t && !['idle', 'finished'].includes(t.phase),
+    first: !!f && f.phase !== 'idle',
+    cards: !!c?.running,
+    waiting: c?.waiting ?? 0,
+  };
+}
+
+/** All three games behind one tab: pick one, run it. Shared by the desktop panel and the phone. */
+export function GamesPanel() {
+  const [game, setGame] = useLocal<GameTab>('vss.game', 'trivia');
+  const on = useGameActivity();
+  const dot = (live: boolean) => (live ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null);
+  return (
+    <>
+      <div className="games-seg">
+        <Seg size="full sm" value={game} label="Game" onChange={setGame} options={[
+          ['trivia', <>Trivia{dot(on.trivia)}</>],
+          ['first', <>Which first{dot(on.first)}</>],
+          ['cards', <>Fan Cards{on.waiting ? <span className="count">{on.waiting}</span> : on.cards ? <span className="dot" style={{ color: 'var(--next)' }} /> : null}</>],
+        ]} />
+      </div>
+      {game === 'trivia' ? <TriviaPanel /> : game === 'first' ? <FirstPanel /> : <CardsPanel />}
+    </>
+  );
+}
+
+/** The right side of the studio: Sources (layers and properties), Chat, and Games. */
+export function LivePanel({ only, sources }: { only?: LiveTab; sources?: React.ReactNode }) {
+  const [saved, setTab] = useLocal<SideTab | GameTab>('vss.liveTab', sources ? 'sources' : 'chat');
+  // Older versions had one tab per game: those land on Games now.
+  const norm: SideTab = saved === 'trivia' || saved === 'first' || saved === 'cards' ? 'games' : saved;
+  const tab: SideTab = norm === 'sources' && !sources ? 'chat' : norm;
+  const log = useChatLog();
+  const on = useGameActivity();
   // Picking a layer on the stage opens its properties.
   const selected = useStore((s) => s.selectedLayerId);
   const hasSources = !!sources;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (selected && hasSources) setTab('sources'); }, [selected, hasSources]);
-  const current = only ?? tab;
-  const body = current === 'sources' ? sources : current === 'chat' ? <ChatPanel /> : current === 'trivia' ? <TriviaPanel /> : current === 'first' ? <FirstPanel /> : <CardsPanel />;
-  if (only) return body;
+  if (only) return only === 'chat' ? <ChatPanel /> : only === 'trivia' ? <TriviaPanel /> : only === 'first' ? <FirstPanel /> : <CardsPanel />;
+  const body = tab === 'sources' ? sources : tab === 'chat' ? <ChatPanel /> : <GamesPanel />;
+  const anyGame = on.trivia || on.first || on.cards;
   const tabs: [SideTab, string, React.ReactNode][] = [
     ...(sources ? [['sources', 'Sources', null] as [SideTab, string, React.ReactNode]] : []),
     ['chat', 'Chat', log.length ? <span className="count">{log.length}</span> : null],
-    ['trivia', 'Trivia', t && !['idle', 'finished'].includes(t.phase) ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
-    ['first', 'First?', f && f.phase !== 'idle' ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
-    ['cards', 'Fan Cards', c?.waiting ? <span className="count">{c.waiting}</span> : c?.running ? <span className="dot" style={{ color: 'var(--next)' }} /> : null],
+    ['games', 'Games', on.waiting ? <span className="count">{on.waiting}</span> : anyGame ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
   ];
   return (
     <div className="ctx-inner">
