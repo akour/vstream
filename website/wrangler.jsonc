@@ -1,0 +1,7 @@
+// The vStream preview website: static files only, served by Cloudflare (Workers static assets).
+// Deploy from this folder:  npx wrangler@3 deploy
+{
+  "name": "vstream-site",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": "./public" }
+}
