@@ -321,14 +321,19 @@ export function updateAudioRouting(now: number) {
   const { project, transition } = getState();
   // How "on air" each layer is: 1 in the live scene, cross-fading during transitions.
   const weight = new Map<string, number>();
-  const add = (sceneId: string, w: number) => {
-    for (const l of project.scenes.find((s) => s.id === sceneId)?.layers ?? []) if (l.visible) weight.set(l.id, (weight.get(l.id) ?? 0) + w);
+  const addLayers = (layers: Layer[], w: number) => {
+    for (const l of layers) if (l.visible) weight.set(l.id, (weight.get(l.id) ?? 0) + w);
   };
+  const add = (sceneId: string, w: number) => addLayers(project.scenes.find((s) => s.id === sceneId)?.layers ?? [], w);
+  // Studio mode: what is on air is the frozen program copy.
+  const onAir = project.studioMode && project.programScene ? project.programScene : null;
   if (transition) {
     const p = Math.min(1, Math.max(0, (now - transition.start) / transition.durationMs));
-    add(transition.fromId, 1 - p);
+    if (onAir) addLayers(onAir.layers, 1 - p);
+    else add(transition.fromId, 1 - p);
     add(transition.toId, p);
-  } else add(project.liveSceneId, 1);
+  } else if (onAir) addLayers(onAir.layers, 1);
+  else add(project.liveSceneId, 1);
 
   const layers = new Map<string, Layer>();
   for (const sc of project.scenes) for (const l of sc.layers) layers.set(l.id, l);

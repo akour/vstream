@@ -50,6 +50,12 @@ const first = defaultProject();
 let state: State = { project: first, loaded: false, selectedLayerId: null, transition: null, mode: 'studio', targetSceneId: first.liveSceneId };
 
 /** The scene being edited: Preview in studio mode (like OBS), otherwise the live scene. */
+const cloneScene = (sc: Scene): Scene => JSON.parse(JSON.stringify(sc));
+/** What is on air: in studio mode the frozen copy taken at the last Transition. */
+export const programScene = (p: Project): Scene => (p.studioMode && p.programScene ? p.programScene : findScene(p, p.liveSceneId));
+/** Studio mode: is there anything in Preview that isn't on air yet? */
+export const previewDiffers = (p: Project) =>
+  p.previewSceneId !== p.liveSceneId || (p.studioMode && !!p.programScene && JSON.stringify(findScene(p, p.previewSceneId)) !== JSON.stringify(p.programScene));
 export const editingSceneId = (p: Project) => (p.studioMode ? p.previewSceneId : p.liveSceneId);
 
 /** Keeps targetSceneId on the scene being edited. */
@@ -95,7 +101,8 @@ export async function loadProject() {
   try {
     const saved = (await (await fetch('/api/project')).json()) as Project | null;
     setState((s) => {
-      const project = saved?.scenes?.length ? saved : s.project;
+      let project = saved?.scenes?.length ? saved : s.project;
+      if (project.studioMode && !project.programScene) project = { ...project, programScene: cloneScene(findScene(project, project.liveSceneId)) };
       return { ...s, project, loaded: true, mode: isEngine() ? s.mode : savedMode() };
     });
   } catch {
@@ -154,7 +161,7 @@ export const actions = {
   },
   setStudioMode(on: boolean) {
     setState((s) => ({ ...s, selectedLayerId: null }));
-    updateProject((p) => ({ ...p, studioMode: on, previewSceneId: p.liveSceneId }));
+    updateProject((p) => ({ ...p, studioMode: on, previewSceneId: p.liveSceneId, programScene: on ? cloneScene(findScene(p, p.liveSceneId)) : undefined }));
   },
   /** Studio mode: puts the Preview scene on air with the chosen transition (OBS's Transition button). */
   transitionPreview() {
@@ -207,9 +214,10 @@ export const actions = {
     if (running) actions.finishTransition(); // jump to the end of any transition in progress
     const fromId = state.project.liveSceneId;
     const { kind, durationMs } = project.transition;
-    if (fromId === toId) return;
+    // Studio mode: Transition also puts edits of the scene already on air live.
+    if (fromId === toId && !project.studioMode) return;
     if (kind === 'cut' || durationMs <= 0) {
-      updateProject((p) => ({ ...p, liveSceneId: toId }));
+      updateProject((p) => ({ ...p, liveSceneId: toId, programScene: p.studioMode ? cloneScene(findScene(p, toId)) : undefined }));
       return;
     }
     setState((s) => ({ ...s, transition: { fromId, toId, kind, durationMs, start: performance.now() } }));
@@ -217,7 +225,7 @@ export const actions = {
   finishTransition() {
     const t = state.transition;
     if (!t) return;
-    setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId } }));
+    setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId, programScene: s.project.studioMode ? cloneScene(findScene(s.project, t.toId)) : undefined } }));
   },
   addLayer(type: LayerType, patch?: LayerPatch, sceneId = editingSceneId(state.project)) {
     const layer = { ...makeLayer(type), ...patch } as Layer;

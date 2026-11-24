@@ -122,6 +122,11 @@ export interface Project {
   liveSceneId: string;
   previewSceneId: string;
   studioMode: boolean;
+  /**
+   * Studio mode: what is on air, frozen. Program shows this copy, so editing a scene in
+   * Preview (even the same scene) changes nothing on air until Transition.
+   */
+  programScene?: Scene;
   transition: { kind: TransitionKind; durationMs: number };
   /** Microphone mixer settings (optional for older projects). */
   mic?: { volume: number; muted: boolean };

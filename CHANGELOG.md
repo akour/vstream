@@ -10,6 +10,12 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.11.4 — Studio mode that waits for Transition (2026-11-24)
+- Fix: in studio mode, editing the scene that's on air went live immediately. Program now shows a frozen copy of what's on air, so edits in Preview (even of the same scene) stay off air until you press Transition, like OBS.
+- Transition is enabled whenever Preview has something new, including edits to the scene already on air (it used to be disabled when Preview and Program were the same scene).
+- Studio mode off works as before: edits go straight to the stream.
+- One limit: changing a web page's or video's link still shows on both sides, because both use the same source.
+
 ## 0.11.3 — Drag layers to reorder (2026-11-24)
 - Drag a layer in the list to move it up or down the stack. With a mouse, drag the row; on touch, drag the grip on its left. A line shows where it will land. Alt + ↑/↓ moves the focused layer with the keyboard.
 - The up/down/remove buttons are gone from the properties header. Remove is now the 🗑 in the layer's row (on hover, or on the selected row); the Delete key still works.

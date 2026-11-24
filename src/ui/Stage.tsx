@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { attachView } from '../engine';
 import { useStats, useYoutube } from '../games';
 import { BUSY_STATES, useOutputStatus } from '../output';
-import { actions, editingSceneId, findScene, getState, useStore } from '../store';
+import { actions, editingSceneId, findScene, getState, previewDiffers, useStore } from '../store';
 import { CANVAS_H, CANVAS_W, type Layer } from '../types';
 import { FitStage, Icon, Spark, Switch, fmtNum, local, setLocal } from './kit';
 import { addSource, QUICK_ADD, TYPE_ICON, TYPE_LABEL } from './Layers';
@@ -178,6 +178,7 @@ export function StudioCenter() {
   const live = useStore((s) => findScene(s.project, s.project.liveSceneId));
   const preview = useStore((s) => findScene(s.project, s.project.previewSceneId));
   const transitioning = useStore((s) => !!s.transition);
+  const pending = useStore((s) => previewDiffers(s.project));
   const streaming = BUSY_STATES.includes(useOutputStatus().state);
   const [safe, setSafe] = useSafeZones();
   return (
@@ -199,7 +200,7 @@ export function StudioCenter() {
             <FitStage>{(sw) => <EditStage sw={sw} safe={safe} />}</FitStage>
           </div>
           <div className="trans-col">
-            <button className="btn primary trans-btn" onClick={actions.transitionPreview} disabled={transitioning || preview.id === live.id} title="Put the Preview scene on air (Space)">Transition <Icon n="chevron" s={16} /></button>
+            <button className="btn primary trans-btn" onClick={actions.transitionPreview} disabled={transitioning || !pending} title={pending ? 'Put the Preview scene on air (Space)' : 'Nothing new in Preview'}>Transition <Icon n="chevron" s={16} /></button>
             <TransitionPicker vertical />
             <kbd>Space</kbd>
           </div>

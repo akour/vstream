@@ -3,7 +3,7 @@ import { activeHighlight, drawHighlight } from './highlight';
 import { isControl, isEngine } from './mode';
 import { remoteFrame, remoteVersion } from './remote';
 import { drawScene, renderFrame } from './renderer';
-import { actions, findScene, getState } from './store';
+import { actions, findScene, getState, programScene } from './store';
 import { thumbCanvases } from './thumbs';
 import { CANVAS_H, CANVAS_W, FPS } from './types';
 
@@ -128,9 +128,11 @@ function tick() {
       return tick();
     }
   }
-  const live = findScene(project, project.liveSceneId);
+  const live = programScene(project);
+  // Studio mode: Preview shows the scene as edited, never the program picture.
+  const editingLive = !transition && !project.studioMode && getState().targetSceneId === live.id;
   if (isControl()) {
-    drawRemoteViews(!transition && getState().targetSceneId === live.id);
+    drawRemoteViews(editingLive);
     return;
   }
   if (isEngine() && engineIdle && !transition) {
@@ -138,7 +140,7 @@ function tick() {
     return;
   }
   const programOpts = transition
-    ? { transition: { t: transition, from: findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
+    ? { transition: { t: transition, from: project.studioMode && project.programScene ? project.programScene : findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
     : { scene: live };
 
   programCtx.setTransform(programScale, 0, 0, programScale, 0, 0);
@@ -157,7 +159,7 @@ function tick() {
       // Copy the finished program frame rather than drawing it twice.
       sizeView(canvas);
       ctx.drawImage(programCanvas, 0, 0, canvas.width, canvas.height);
-    } else if (!transition && editScene.id === live.id) {
+    } else if (editingLive && editScene.id === live.id) {
       // Editing the live scene: reuse the program frame instead of drawing the
       // scene a second time, then add placeholders for sources without a picture.
       const scale = sizeView(canvas);

@@ -1,6 +1,6 @@
 {
   "name": "vertical-stream-studio",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "private": true,
   "type": "module",
   "description": "Browser-based, vertical-first (1080x1920) streaming studio with a local FFmpeg/RTMP backend.",

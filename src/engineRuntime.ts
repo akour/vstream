@@ -60,7 +60,7 @@ async function sendPreviews() {
     ];
     // The scene a window is editing, when it isn't the one on air.
     const editSceneId = getState().targetSceneId;
-    if (editSceneId && editSceneId !== project.liveSceneId && !transition) {
+    if (editSceneId && (editSceneId !== project.liveSceneId || project.studioMode) && !transition) {
       const scene = findScene(project, editSceneId);
       if (scene.id === editSceneId) {
         edit.ctx.setTransform(PREVIEW_W / 1080, 0, 0, PREVIEW_H / 1920, 0, 0);

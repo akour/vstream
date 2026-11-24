@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useChatLog } from '../games';
-import { actions, useStore, type Mode } from '../store';
+import { actions, previewDiffers, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
 import { Insights } from './Insights';
 import { FitStage, Icon, Seg, Switch, Thumb, openSheet, useLocal, type IconName } from './kit';
@@ -23,6 +23,7 @@ export function MobileStudio() {
   const previewId = useStore((s) => s.project.previewSceneId);
   const studio = useStore((s) => s.project.studioMode);
   const transitioning = useStore((s) => !!s.transition);
+  const pending = useStore((s) => previewDiffers(s.project));
   const log = useChatLog();
   const [safe, setSafe] = useSafeZones();
   const modeFor = (t: Tab) => TABS.find((x) => x[0] === t)![3];
@@ -53,7 +54,7 @@ export function MobileStudio() {
         </div>
         <div className="m-take">
           <TransitionPicker />
-          {studio && <button className="btn primary take" onClick={actions.transitionPreview} disabled={previewId === liveId || transitioning}>Transition “{(scenes.find((x) => x.id === previewId) ?? scenes[0]).name}”</button>}
+          {studio && <button className="btn primary take" onClick={actions.transitionPreview} disabled={!pending || transitioning}>Transition “{(scenes.find((x) => x.id === previewId) ?? scenes[0]).name}”</button>}
         </div>
       </div>
     );
