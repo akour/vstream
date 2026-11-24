@@ -159,7 +159,7 @@ export function StatsStrip({ compact }: { compact?: boolean }) {
   return (
     <div className={`strip${compact ? ' compact' : ''}`}>
       {items.map((it) => (
-        <div key={it.k}>
+        <div key={it.k} title={`${it.k}: ${it.v} · ${it.sub}`}>
           <span className="label">{it.k}</span>
           <div className="strip-row"><strong className={it.tone ?? ''}>{it.v}</strong>{it.spark && !compact && live && <Spark values={it.spark} />}</div>
           <span className="strip-sub">{it.sub}</span>

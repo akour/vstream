@@ -10,6 +10,9 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.9.1 — Live stats in one row (2026-11-24)
+- The live numbers above the stage (watching now, chat per minute, likes, stream health) are one slim row again instead of a 2×2 block: about 50 px tall instead of about 170. Each shows its label, value and detail; hover for the full text when the window is narrow. Phones keep two per row.
+
 ## 0.9.0 — The Deck streams, the laptop controls (2026-11-24)
 - **Deck mode** for the laptop: `bash desktop/use-deck.sh` turns this computer's engine off (so only the Deck talks to YouTube and uses its daily allowance) and makes the **vStream** app open the Deck's studio at its Tailscale HTTPS address. `--off` switches back.
 - The app window finds the Deck through Tailscale, even when the laptop doesn't use Tailscale DNS. It runs in its own Chrome profile, so the microphone permission and the Deck address stay separate from your everyday Chrome.
