@@ -152,11 +152,30 @@ Categories=AudioVideo;Video;
 StartupWMClass=vstream
 EOF
 
+# Deck mode only: Google's sign-in returns to 127.0.0.1:$PORT on this computer; this passes it to the Deck.
+cat > "$UNIT_DIR/vstream-bridge.service" <<EOF
+[Unit]
+Description=vStream Deck bridge (finishes YouTube sign-in on the Steam Deck)
+[Service]
+Type=simple
+Environment=PORT=$PORT
+Environment="PATH=$(dirname "$(command -v tailscale || echo /usr/bin/tailscale)"):/usr/local/bin:/usr/bin:/bin"
+ExecStart="$NODE" "$REPO/desktop/deck-bridge.mjs"
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=default.target
+EOF
+
 systemctl --user daemon-reload
 if [ -f "$HOME/.config/vstream/remote" ]; then
   # Deck mode: this computer opens the Deck's studio; the local engine stays off.
+  systemctl --user enable vstream-bridge.service >/dev/null 2>&1 || true
+  systemctl --user restart vstream-bridge.service
   echo "Deck mode: vStream is not started here (bash desktop/use-deck.sh --off runs it here again)."
 else
+  # The bridge holds the studio's port: it only runs in Deck mode.
+  systemctl --user disable --now vstream-bridge.service >/dev/null 2>&1 || true
   systemctl --user restart vstream.service # the studio: safe while live
   if is_live; then
     echo "A stream is running: the engine keeps its version and updates itself when the stream is over."

@@ -10,6 +10,12 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.16.1 — Sign-in without pasting (2026-11-25)
+
+- In Deck mode the laptop runs a small helper (vstream-bridge) on 127.0.0.1:4410: when Google returns there after sign-in, it passes the answer to the Deck and shows "YouTube connected". No address to copy.
+- The paste box stays as a fallback for phones and other computers, folded under "Google's page said “This site can't be reached”?".
+- install.sh starts the helper only in Deck mode and stops it before running vStream locally (they share the port).
+
 ## 0.16.0 — Sign in from the laptop (2026-11-25)
 
 - Signing in to YouTube works when the studio runs on the Deck. Google sends the browser back to 127.0.0.1, which only exists on the Deck, so the laptop showed "This site can't be reached". vStream now says that's expected and asks for that page's address; paste it and press Finish.

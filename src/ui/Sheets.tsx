@@ -42,14 +42,16 @@ export function YoutubeAccount({ busy }: { busy: boolean }) {
           <button className="btn sm primary yt" onClick={() => { window.open('/api/youtube/connect', '_blank'); setStarted(true); }}><Icon n="youtube" s={16} />Sign in with Google</button>
         </div>
         {remote && started && (
-          <div className="tips">
-            <strong>One more step: this studio runs on another machine</strong>
-            <span>After you allow access, Google opens a page that can't load (“This site can't be reached”, starting with <span className="mono">127.0.0.1</span>). That's expected. Copy that page's whole address and paste it here.</span>
+          <details className="more">
+            <summary>Google's page said “This site can't be reached”?</summary>
+            <div className="tips">
+            <span>This studio runs on another machine, and Google returns to <span className="mono">127.0.0.1</span>. On the laptop vStream catches that by itself; on a phone or another computer, copy that page's whole address and paste it here.</span>
             <div className="input-row" style={{ width: '100%' }}>
               <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="http://127.0.0.1:4410/oauth/youtube/callback?…" aria-label="Address from the Google sign-in page" spellCheck={false} />
               <button className="btn sm primary" disabled={!addr.trim()} onClick={() => call(gameApi('youtube/finish', 'POST', { address: addr }).then(() => { setAddr(''); setStarted(false); }))}>Finish</button>
             </div>
-          </div>
+            </div>
+          </details>
         )}
         {err && <p className="field-err">{err}</p>}
       </div>
