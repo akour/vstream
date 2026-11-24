@@ -224,6 +224,9 @@ details.more[open] summary { margin-bottom: 12px; }
 .strip.compact > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-items: baseline; padding: 6px 12px; }
 .strip.compact > div > .label { grid-column: 1 / -1; }
 .strip.compact strong { font-size: 16px; }
+/* While live, the stats sit in the stage bar between "Studio mode" and the tools: one calm row. */
+.stage-bar > .strip.compact { flex: 1 1 0; min-width: 0; margin: 0 6px; }
+@media (max-width: 1180px) { .stage-bar > .strip.compact { order: 3; flex-basis: 100%; margin: 4px 0 0; } }
 @media (max-width: 560px) { .strip.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .spark { display: block; flex: none; }
 .alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; flex: none; }

@@ -183,11 +183,11 @@ export function StudioCenter() {
   return (
     <div className="stage-area">
       <StreamAlerts />
-      {streaming && <StatsStrip compact />}
       <div className="stage-bar">
         <label className="studio-toggle" title="Edit a scene in Preview, then put it on air with Transition">
           <Switch on={studio} onChange={actions.setStudioMode} label="Studio mode" /><strong>Studio mode</strong>
         </label>
+        {streaming && <StatsStrip compact />}
         <div className="stage-tools">
           <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where YouTube's buttons, title and chat cover a vertical live"><Icon n="safe" s={14} />Shorts safe zones</button>
         </div>

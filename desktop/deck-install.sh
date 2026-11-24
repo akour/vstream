@@ -38,7 +38,7 @@ fi
 echo "Building vStream on the Deck"
 cd "$REPO"
 # Dependencies only when they changed: the running engine uses them.
-LOCK_HASH=$(sha256sum package-lock.json | cut -d' ' -f1)
+LOCK_HASH=$(node desktop/deps-hash.mjs package-lock.json) # dependencies only, not our version
 DEPS_FILE="$HOME/.local/share/vstream/.deps"
 if [ "$(cat "$DEPS_FILE" 2>/dev/null)" != "$LOCK_HASH" ] || [ ! -d node_modules ]; then
   if is_live; then

@@ -10,6 +10,10 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.11.2 — Tidy header (2026-11-24)
+- While live, the stats sit in the same row as "Studio mode" and "Shorts safe zones": one calm row instead of two stacked ones that touched each other. On narrower windows the stats get their own line with proper spacing.
+- Fix: installers treated every release as a dependency change (the version number inside the lock file changes), so the studio part couldn't update during a stream. They now compare only the dependencies.
+
 ## 0.11.1 — Draws at the stream's size (2026-11-24)
 - The program is drawn straight at the stream's resolution (720×1280 for 720p) instead of 1080×1920 and then scaled down: less than half the drawing work. 1080p streams still draw at full size.
 - On a simulated 4 vCPU cloud server without a GPU: 30.1 fps with 2.9 % held frames, up from 26.7 fps and 13 %. Streaming no longer needs a GPU.

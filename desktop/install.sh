@@ -37,7 +37,7 @@ if [ "$SPLIT_BEFORE" = 0 ] && is_live; then
   exit 1
 fi
 echo "Building vStream from $REPO"
-LOCK_HASH=$(sha256sum "$REPO/package-lock.json" | cut -d' ' -f1)
+LOCK_HASH=$("$NODE" "$REPO/desktop/deps-hash.mjs" "$REPO/package-lock.json") # dependencies only, not our version
 if [ "$(cat "$APP_DIR/.deps" 2>/dev/null)" != "$LOCK_HASH" ] || [ ! -d "$REPO/node_modules" ]; then
   if is_live; then
     echo "The update changes dependencies, which the running engine uses. Run it again after the stream." >&2
