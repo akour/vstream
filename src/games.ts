@@ -100,6 +100,28 @@ export interface FirstState {
   packs: Record<string, string>;
   testPlayers: number;
 }
+export interface BossState {
+  phase: 'idle' | 'intro' | 'fight' | 'overtime' | 'defeated' | 'escaped' | 'leaderboard';
+  level: number;
+  serverNow: number;
+  boss: { name: string; emoji: string; color: string } | null;
+  hp: number;
+  maxHp: number;
+  stage: number;
+  weak: string;
+  endsAt: number;
+  phaseEndsAt: number;
+  fightSeconds: number;
+  top: { name: string; photo: string; dmg: number }[];
+  fighters: number;
+  result: { won: boolean; lastHit: { name: string } | null; mvp: { name: string; dmg: number } | null; fighters: number; hits: number; dealt: number; seconds: number } | null;
+  leaderboard: { name: string; photo: string; points: number; damage: number; kills: number }[];
+  players: number;
+  recentChatters: number;
+  settings: { fightSeconds: number; difficulty: 'easy' | 'normal' | 'hard'; delaySeconds: number };
+  testPlayers: number;
+}
+let boss: BossState | null = null;
 let first: FirstState | null = null;
 let trivia: TriviaState | null = null;
 let cards: CardsState | null = null;
@@ -114,6 +136,7 @@ const sub = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
 export const useTrivia = () => useSyncExternalStore(sub, () => trivia);
 export const useFirst = () => useSyncExternalStore(sub, () => first);
+export const useBoss = () => useSyncExternalStore(sub, () => boss);
 export const useCards = () => useSyncExternalStore(sub, () => cards);
 export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
@@ -136,6 +159,8 @@ function connect() {
       cards = msg.state;
     } else if (msg.type === 'first') {
       first = msg.state;
+    } else if (msg.type === 'boss') {
+      boss = msg.state;
     } else if (msg.type === 'trivia') {
       trivia = msg.state;
       offset = msg.state.serverNow - Date.now();

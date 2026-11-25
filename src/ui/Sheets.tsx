@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { ACCENTS, setAppearance, useAppearance } from './appearance';
 import { useEngineInfo } from '../control';
 import { renderPerf } from '../engine';
-import { gameApi, useCards, useStats, useTrivia, useYoutube, type YoutubeStatus } from '../games';
+import { gameApi, useCards, useStats, useYoutube, type YoutubeStatus } from '../games';
 import { listDevices } from '../media';
 import { isControl } from '../mode';
 import { BUSY_STATES, outputPerf, startOutput, stopOutput, useOutputStatus } from '../output';
 import { actions, useStore } from '../store';
 import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useNow, useSheet } from './kit';
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
+import { GAMES, startGame, useGameActivity, type GameId } from './Games';
 
 /* ---------- YouTube account ---------- */
 /** Google sends the browser back to 127.0.0.1; from another machine (the Deck's studio on the laptop or phone) that page can't load. */
@@ -95,12 +96,12 @@ function GoLiveSheet() {
   const engine = useEngineInfo();
   const scenes = useStore((st) => st.project.scenes);
   const liveId = useStore((st) => st.project.liveSceneId);
-  const trivia = useTrivia();
   const cards = useCards();
+  const activity = useGameActivity();
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [mic, setMic] = useState(micChoice());
   const [open, setOpen] = useState(liveId);
-  const [startTrivia, setStartTrivia] = useState(() => local('vss.goTrivia', false));
+  const [startWith, setStartWith] = useState<GameId | ''>(() => local<GameId | ''>('vss.goGame', local('vss.goTrivia', false) ? 'trivia' : ''));
   const [machine, setMachine] = useState(() => cards?.running ?? true);
   const [key, setKey] = useState('');
   const [err, setErr] = useState('');
@@ -126,10 +127,10 @@ function GoLiveSheet() {
   const go = async () => {
     setStarting(true);
     setMicChoice(mic);
-    setLocal('vss.goTrivia', startTrivia);
+    setLocal('vss.goGame', startWith);
     if (open !== liveId) actions.putOnAir(open);
     if (cards && machine !== cards.running) gameApi(`games/cards/${machine ? 'start' : 'stop'}`).catch(() => {});
-    if (startTrivia && trivia && ['idle', 'finished'].includes(trivia.phase)) gameApi('games/trivia/start').catch(() => {});
+    if (startWith && !activity[startWith]) void startGame(startWith);
     actions.setMode('studio');
     closeSheet();
     await startOutput({ micDeviceId: micDeviceId(), quality: s.quality });
@@ -177,7 +178,11 @@ function GoLiveSheet() {
           </select>
         </Field>
       </div>
-      <div className="opt-row"><span>Start trivia when the stream starts</span><Switch on={startTrivia} onChange={setStartTrivia} label="Start trivia" /></div>
+      <div className="opt-row"><span>Start a game with the stream</span>
+        <select value={startWith} onChange={(e) => setStartWith(e.target.value as GameId | '')} aria-label="Game to start with the stream" className="sel-sm">
+          <option value="">No game</option>
+          {GAMES.filter((g) => g.id !== 'cards').map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select></div>
       <div className="opt-row"><span>Fan Cards machine on</span><Switch on={machine} onChange={setMachine} label="Fan Cards machine" /></div>
       <ul className="checks" aria-label="Before you go live">
         {checks.map((c, i) => (

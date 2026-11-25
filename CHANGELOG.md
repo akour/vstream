@@ -10,6 +10,15 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.18.0 — Boss Raid and a games hub (2026-11-25)
+
+- New game, **Boss Raid**: a giant boss appears and the whole chat fights it. Every message is an attack, crits fly, and the weak spot word (FIRE, INK…) hits 3× harder. Beat it before the clock runs out: damage becomes points, with bonuses for the last hit and the top hitter. Too slow and it escapes. Then the leaderboard and a tougher boss. Its health grows with every fighter who joins, so small and big chats both get a real fight.
+- **Games tab, reorganised:** a list of every game instead of a crowded switcher, a "Now playing" bar on top with Skip and Stop, and a page per game with a back button.
+- **One Start button does it all:** it also puts the game on stream (shows its layer, switches to a scene that has it, or adds it to the live scene) and hides the other chat games' layers so their teasers don't pile up.
+- **One chat game at a time:** starting Trivia, Which Came First? or Boss Raid stops whichever of them was running. Fan Cards runs alongside any.
+- Go live: "Start a game with the stream" now offers every game, not just trivia.
+- Test viewers sit at the bottom of the games list, and play Boss Raid too.
+
 ## 0.17.1 — Camera lets go (2026-11-25)
 
 - A camera now switches off (and its light goes out) a few seconds after nothing shows it: layer hidden, deleted, or its scene off screen. Before, it stayed on until vStream was closed.

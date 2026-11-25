@@ -4,12 +4,13 @@
  *  - Trivia: each answers every question once, at a random moment, right about half the time.
  *  - Which Came First?: each votes once (some change their mind), right about 60% of the time.
  *  - Fan Cards: each says hi now and then, and sometimes asks for another card.
+ *  - Boss Raid: each attacks every 2–6 seconds, using the weak spot word about a quarter of the time.
  */
 const NAMES = ['Nova', 'Pixel', 'Mango', 'Zed', 'Luna', 'Kiwi', 'Echo', 'Blaze', 'Juno', 'Rook', 'Sora', 'Taco', 'Vex', 'Yuki', 'Orbit', 'Fable', 'Goose', 'Hex', 'Ivy', 'Quill'];
 const EMOJIS = ['🔥', '🐱', '🍕', '🚀', '😎', '🌈', '👻', '🐢', '⚡', '🍩', '🎮', '🦖', '🍉', '💎', '🐧', '🌵', '🎃', '🦁', '🍄', '🐳'];
 const nameOf = (i) => `${NAMES[i % NAMES.length]}${i >= NAMES.length ? Math.floor(i / NAMES.length) + 1 : ''}`;
 
-export function createTestPlayers({ chat, trivia, cards, first }) {
+export function createTestPlayers({ chat, trivia, cards, first, boss }) {
   let count = 0;
   let lastRound = -1;
   const timers = new Set();
@@ -59,8 +60,26 @@ export function createTestPlayers({ chat, trivia, cards, first }) {
     }
   }
 
+  // Boss Raid: a steady stream of attacks while a boss is up.
+  let bossLoop = null;
+  const LINES = ['attack!', 'hit it', 'go go go', 'take that', 'pow', '⚔️', 'get it', 'again!', 'hyaa', 'boom'];
+  function onBossChange() {
+    const on = !!boss?.weakWord() && count > 0;
+    if (on && !bossLoop) {
+      bossLoop = setInterval(() => {
+        const word = boss.weakWord();
+        if (!word) return;
+        for (let i = 0; i < count; i++) if (Math.random() < 0.25) say(i, Math.random() < 0.25 ? word.toLowerCase() : LINES[Math.floor(Math.random() * LINES.length)]);
+      }, 1000);
+    } else if (!on && bossLoop) {
+      clearInterval(bossLoop);
+      bossLoop = null;
+    }
+  }
+
   return {
     onTriviaChange,
+    onBossChange,
     onCardsChange,
     onFirstChange,
     setCount(n) {
@@ -70,6 +89,7 @@ export function createTestPlayers({ chat, trivia, cards, first }) {
         timers.clear();
       }
       onCardsChange();
+      onBossChange();
       return count;
     },
     count: () => count,

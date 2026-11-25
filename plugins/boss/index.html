@@ -1,0 +1,304 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /* Boss Raid: the same game-show board as Trivia and Which Came First?, tinted by the boss's colour. */
+  :root { --u: min(1vw, 0.85vh); --c: #ff6a3d; --gold: #ffcc4d; --bad: #ff4d5e; --weak: #c084fc; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: calc(4 * var(--u)); display: flex; align-items: center; justify-content: center; }
+  .panel { position: relative; width: 94%; box-sizing: border-box; padding: calc(4.4 * var(--u)) calc(4.4 * var(--u)) calc(4.6 * var(--u)); border-radius: calc(5.5 * var(--u)); overflow: hidden;
+    background: radial-gradient(90% 55% at 50% 30%, color-mix(in srgb, var(--c) 34%, transparent), transparent 72%), linear-gradient(180deg, #1b1633, #100f24);
+    border: calc(.45 * var(--u)) solid color-mix(in srgb, var(--c) 55%, rgba(255,255,255,.12));
+    box-shadow: 0 calc(3 * var(--u)) calc(9 * var(--u)) rgba(0,0,0,.55), 0 0 calc(7 * var(--u)) color-mix(in srgb, var(--c) 30%, transparent), inset 0 calc(.4 * var(--u)) 0 rgba(255,255,255,.1);
+    animation: pop .45s cubic-bezier(.2,1.4,.4,1); transition: border-color .6s, box-shadow .6s; }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes rise { from { transform: translateY(calc(4 * var(--u))); opacity: 0; } }
+
+  .head { display: flex; align-items: center; gap: calc(2.4 * var(--u)); min-height: calc(13 * var(--u)); }
+  .badge { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 75%, #fff), var(--c)); padding: calc(1.3 * var(--u)) calc(3.4 * var(--u)); border-radius: 99em; font-weight: 900; letter-spacing: .1em;
+    font-size: calc(3.6 * var(--u)); white-space: nowrap; box-shadow: 0 calc(.6 * var(--u)) 0 color-mix(in srgb, var(--c) 50%, #000); text-shadow: 0 calc(.2 * var(--u)) 0 rgba(0,0,0,.3); }
+  .badge.gold { background: linear-gradient(180deg, #ffe590, var(--gold)); color: #2a1d00; box-shadow: 0 calc(.6 * var(--u)) 0 #a8760a; text-shadow: none; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; white-space: nowrap; }
+  .info small { font-weight: 800; font-size: calc(2.8 * var(--u)); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+  .info b { font-weight: 900; font-size: calc(4.6 * var(--u)); line-height: 1.05; overflow: hidden; text-overflow: ellipsis; }
+
+  .ring { position: relative; flex: none; width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+  .ring[hidden] { display: none; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { fill: rgba(0,0,0,.35); stroke: rgba(255,255,255,.12); stroke-width: 9; }
+  .ring .fg { fill: none; stroke: var(--c); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .25s linear; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(4.2 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .ring.low .fg { stroke: var(--bad); }
+  .ring.low b { font-size: calc(5.6 * var(--u)); color: #ffd0d5; animation: tick 1s infinite; }
+  @keyframes tick { 0% { transform: scale(1.18); } 40% { transform: scale(1); } }
+
+  .arena { position: relative; height: calc(50 * var(--u)); display: grid; place-items: center; margin-top: calc(1 * var(--u)); }
+  .arena::before { content: ''; position: absolute; width: calc(46 * var(--u)); height: calc(46 * var(--u)); border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, transparent), transparent 68%); animation: glow 2.4s ease-in-out infinite; }
+  @keyframes glow { 50% { transform: scale(1.12); opacity: .75; } }
+  .arena .floor { position: absolute; bottom: calc(3 * var(--u)); width: calc(34 * var(--u)); height: calc(5 * var(--u)); border-radius: 50%; background: radial-gradient(rgba(0,0,0,.55), transparent 70%); }
+  .mon { position: relative; font-size: calc(34 * var(--u)); line-height: 1; filter: drop-shadow(0 calc(1.6 * var(--u)) calc(2.4 * var(--u)) rgba(0,0,0,.6)); animation: idle 2.6s ease-in-out infinite; z-index: 1; }
+  @keyframes idle { 50% { transform: translateY(calc(-1.6 * var(--u))) rotate(-3deg) scale(1.02); } }
+  .mon.hit { animation: shake .28s; }
+  .mon.hit.big { animation: shakebig .4s; }
+  @keyframes shake { 20% { transform: translateX(calc(-1.6 * var(--u))) rotate(-4deg); filter: brightness(2.2) drop-shadow(0 0 calc(2 * var(--u)) #fff); } 60% { transform: translateX(calc(1.4 * var(--u))) rotate(3deg); } }
+  @keyframes shakebig { 15% { transform: translateX(calc(-2.6 * var(--u))) scale(.94) rotate(-7deg); filter: brightness(2.6) saturate(2) drop-shadow(0 0 calc(3 * var(--u)) var(--gold)); } 50% { transform: translateX(calc(2.4 * var(--u))) scale(1.04) rotate(5deg); } }
+  .mon.enter { animation: enter .9s cubic-bezier(.2,1.5,.4,1) both, idle 2.6s 1s ease-in-out infinite; }
+  @keyframes enter { from { transform: translateY(calc(-30 * var(--u))) scale(.3); opacity: 0; } 60% { transform: translateY(calc(2 * var(--u))) scale(1.12); opacity: 1; } }
+  .mon.dead { animation: dead 1.4s ease-in forwards; }
+  @keyframes dead { 20% { transform: scale(1.2) rotate(-8deg); filter: brightness(3) saturate(0); } 100% { transform: scale(.2) rotate(40deg) translateY(calc(10 * var(--u))); opacity: 0; filter: brightness(2) saturate(0) blur(4px); } }
+  .mon.flee { animation: flee 1.6s cubic-bezier(.5,-0.4,.8,.6) forwards; }
+  @keyframes flee { 100% { transform: translate(calc(60 * var(--u)), calc(-40 * var(--u))) rotate(30deg) scale(.4); opacity: 0; } }
+  .mon.rage { filter: drop-shadow(0 0 calc(3 * var(--u)) var(--bad)) drop-shadow(0 calc(1.6 * var(--u)) calc(2.4 * var(--u)) rgba(0,0,0,.6)); }
+
+  .dmg { position: absolute; z-index: 3; font-weight: 900; font-size: calc(5.6 * var(--u)); white-space: nowrap; text-align: center; pointer-events: none; line-height: 1;
+    text-shadow: 0 calc(.4 * var(--u)) 0 rgba(0,0,0,.6), 0 0 calc(1.6 * var(--u)) rgba(0,0,0,.6); animation: float 1.3s cubic-bezier(.2,.8,.4,1) forwards; }
+  .dmg small { display: block; font-size: calc(2.9 * var(--u)); font-weight: 800; color: rgba(255,255,255,.9); margin-top: calc(.4 * var(--u)); }
+  .dmg.crit { color: var(--gold); font-size: calc(7.6 * var(--u)); }
+  .dmg.weak { color: var(--weak); font-size: calc(8 * var(--u)); }
+  .dmg em { display: block; font-style: normal; font-size: calc(2.8 * var(--u)); letter-spacing: .12em; }
+  @keyframes float { 0% { transform: translate(-50%, 0) scale(.4); opacity: 0; } 15% { transform: translate(-50%, calc(-2 * var(--u))) scale(1.15); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, calc(-14 * var(--u))) scale(1); opacity: 0; } }
+
+  .bname { text-align: center; font-weight: 900; font-size: calc(7.6 * var(--u)); letter-spacing: -.015em; line-height: 1.05; text-shadow: 0 calc(.4 * var(--u)) calc(1.4 * var(--u)) rgba(0,0,0,.5); }
+  .hp { position: relative; height: calc(8.4 * var(--u)); margin-top: calc(2.6 * var(--u)); border-radius: 99em; background: rgba(0,0,0,.45); overflow: hidden;
+    box-shadow: inset 0 0 0 calc(.45 * var(--u)) rgba(255,255,255,.16), 0 calc(.7 * var(--u)) 0 rgba(0,0,0,.4); }
+  .hp i { position: absolute; inset: 0 auto 0 0; border-radius: 99em; }
+  .hp .ghost { background: #fff; opacity: .3; transition: width .5s .35s ease-out; }
+  .hp .fill { background: linear-gradient(180deg, #8cf7a8, #22c55e 55%, #15803d); transition: width .2s ease-out, background .4s; }
+  .hp.mid .fill { background: linear-gradient(180deg, #ffe08a, #f59e0b 55%, #b45309); }
+  .hp.low .fill { background: linear-gradient(180deg, #ff9aa5, var(--bad) 55%, #b91c1c); }
+  .hp .mark { position: absolute; top: 18%; bottom: 18%; width: calc(.45 * var(--u)); background: rgba(255,255,255,.4); border-radius: 99em; z-index: 1; }
+  .hp b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: calc(4.2 * var(--u)); font-variant-numeric: tabular-nums; text-shadow: 0 calc(.3 * var(--u)) 0 rgba(0,0,0,.7), 0 0 calc(1.2 * var(--u)) rgba(0,0,0,.8); z-index: 2; }
+
+  .weakspot { text-align: center; margin-top: calc(3.2 * var(--u)); font-weight: 800; font-size: calc(4.3 * var(--u)); line-height: 1.6; }
+  .word { display: inline-block; margin: 0 calc(.8 * var(--u)); background: linear-gradient(180deg, #e3c3ff, var(--weak)); color: #1e0b33; padding: calc(.7 * var(--u)) calc(3 * var(--u)); border-radius: calc(2 * var(--u)); font-weight: 900; letter-spacing: .06em;
+    box-shadow: 0 calc(.5 * var(--u)) 0 #6b21a8, 0 0 calc(3 * var(--u)) color-mix(in srgb, var(--weak) 60%, transparent); animation: beat 1.2s ease-in-out infinite; }
+  .word.new { animation: swap .6s cubic-bezier(.2,1.6,.4,1), beat 1.2s .6s ease-in-out infinite; }
+  @keyframes beat { 50% { transform: scale(1.07); } }
+  @keyframes swap { from { transform: scale(0) rotate(-12deg); } }
+
+  .top { display: flex; gap: calc(1.6 * var(--u)); margin-top: calc(3.4 * var(--u)); min-height: calc(9.4 * var(--u)); }
+  .hitter { flex: 1 1 0; display: flex; align-items: center; gap: calc(1.4 * var(--u)); background: rgba(255,255,255,.08); border: calc(.35 * var(--u)) solid rgba(255,255,255,.1); border-radius: 99em;
+    padding: calc(.9 * var(--u)) calc(2 * var(--u)) calc(.9 * var(--u)) calc(.9 * var(--u)); min-width: 0; font-weight: 800; font-size: calc(3.4 * var(--u)); }
+  .hitter:first-child { border-color: rgba(255,204,77,.6); background: rgba(255,204,77,.16); }
+  .hitter .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hitter .who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+  .hitter .d { color: var(--gold); font-variant-numeric: tabular-nums; font-size: .9em; }
+  .face { flex: none; width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: #2a2d4a center/cover; display: grid; place-items: center; font-weight: 900; font-size: calc(3.2 * var(--u));
+    border: calc(.4 * var(--u)) solid rgba(255,255,255,.3); box-sizing: border-box; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); font-weight: 800; font-size: calc(3.9 * var(--u)); color: rgba(255,255,255,.85); }
+  .chip { background: rgba(255,255,255,.1); border-radius: 99em; padding: calc(.9 * var(--u)) calc(2.6 * var(--u)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .hot { color: var(--gold); }
+
+  /* intro, results, leaderboard, teaser */
+  .center { text-align: center; }
+  .shout { text-align: center; font-weight: 900; font-size: calc(9 * var(--u)); text-wrap: balance; letter-spacing: -.02em; line-height: 1; margin-top: calc(1 * var(--u)); animation: slam .6s cubic-bezier(.2,1.6,.4,1) both;
+    text-shadow: 0 calc(.6 * var(--u)) 0 rgba(0,0,0,.45); }
+  .shout.gold { color: var(--gold); }
+  .shout.red { color: #ff8a95; }
+  @keyframes slam { from { transform: scale(2.4); opacity: 0; } }
+  .sub { font-size: calc(4.6 * var(--u)); color: rgba(255,255,255,.8); font-weight: 700; margin-top: calc(2.2 * var(--u)); text-align: center; text-wrap: balance; }
+  .awards { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2.4 * var(--u)); margin-top: calc(3.4 * var(--u)); }
+  .award { border-radius: calc(3.6 * var(--u)); padding: calc(2.6 * var(--u)); text-align: center; background: rgba(255,255,255,.07); border: calc(.4 * var(--u)) solid rgba(255,255,255,.1); animation: rise .5s both; min-width: 0; }
+  .award:nth-child(2) { animation-delay: .15s; }
+  .award .lbl { font-weight: 900; font-size: calc(3 * var(--u)); letter-spacing: .1em; color: rgba(255,255,255,.6); }
+  .award .face { width: calc(13 * var(--u)); height: calc(13 * var(--u)); margin: calc(1.6 * var(--u)) auto; font-size: calc(6 * var(--u)); border-color: var(--gold); }
+  .award .nm { font-weight: 900; font-size: calc(4.8 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .award .pts { font-weight: 900; color: var(--gold); font-size: calc(3.8 * var(--u)); margin-top: calc(.6 * var(--u)); }
+  .stats { display: flex; justify-content: center; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); flex-wrap: wrap; animation: rise .5s .3s both; }
+  .lb { display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
+  .row { display: flex; align-items: center; gap: calc(2.6 * var(--u)); padding: calc(2 * var(--u)) calc(3.2 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u)); border-radius: calc(3.4 * var(--u));
+    background: rgba(255,255,255,.07); border: calc(.35 * var(--u)) solid rgba(255,255,255,.08); font-size: calc(5 * var(--u)); font-weight: 800; animation: rise .45s cubic-bezier(.2,1.3,.4,1) both; }
+  .row .rk { flex: none; width: calc(8 * var(--u)); height: calc(8 * var(--u)); border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-weight: 900; font-size: calc(4 * var(--u)); }
+  .row .face { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+  .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .kills { font-size: .7em; color: rgba(255,255,255,.6); white-space: nowrap; }
+  .row .pts { color: var(--gold); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .row.p1 { background: linear-gradient(90deg, rgba(255,204,77,.32), rgba(255,204,77,.08)); border-color: rgba(255,204,77,.6); }
+  .row.p1 .rk { background: linear-gradient(180deg, #ffe7a0, #f5b72a); color: #3a2600; }
+  .row.p2 .rk { background: linear-gradient(180deg, #f1f4f8, #aab3c0); color: #20252d; }
+  .row.p3 .rk { background: linear-gradient(180deg, #f3c39a, #c07a44); color: #2c1608; }
+  .conf { position: absolute; top: -5%; width: calc(1.8 * var(--u)); height: calc(3 * var(--u)); border-radius: calc(.4 * var(--u)); animation: fall linear forwards; pointer-events: none; z-index: 4; }
+  @keyframes fall { 85% { opacity: .9; } to { transform: translateY(calc(200 * var(--u))) rotate(720deg); opacity: 0; } }
+  .silhouettes { display: flex; justify-content: center; gap: calc(2 * var(--u)); font-size: calc(15 * var(--u)); margin-top: calc(3 * var(--u)); }
+  .silhouettes span { filter: brightness(0) drop-shadow(0 0 calc(2 * var(--u)) var(--c)); animation: idle 2.6s ease-in-out infinite; opacity: .85; }
+  .silhouettes span:nth-child(2) { animation-delay: -.9s; font-size: 1.3em; } .silhouettes span:nth-child(3) { animation-delay: -1.7s; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const showTeaser = params.get('idle') !== 'hide';
+  const root = document.getElementById('root');
+  let state = null, offset = 0, lastKey = '', lastHit = 0, lastWord = '', confettiFor = '';
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pic = (p) => (p && /^https:\/\//.test(p) ? `/api/avatar?u=${encodeURIComponent(p)}` : '');
+  const face = (v) => { const u = pic(v.photo); return `<span class="face" style="${u ? `background-image:url('${u}')` : ''}">${u ? '' : esc((v.name || '?')[0].toUpperCase())}</span>`; };
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s); };
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+  function panel(inner, key) {
+    root.innerHTML = `<div class="panel">${inner}</div>`;
+    lastKey = key;
+    fit(root.firstChild);
+  }
+  function fit(el) {
+    el.style.zoom = '';
+    const h = el.offsetHeight, room = window.innerHeight * 0.98;
+    if (h > room) el.style.zoom = String(room / h);
+  }
+  function confetti() {
+    const el = root.firstChild;
+    if (!el) return;
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--c');
+    const colors = ['#ffcc4d', c, '#c084fc', '#7cf5c4', '#ffffff'];
+    for (let i = 0; i < 80; i++) {
+      const p = document.createElement('i');
+      p.className = 'conf';
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDuration = `${1.8 + Math.random() * 1.8}s`;
+      p.style.animationDelay = `${Math.random() * 0.6}s`;
+      el.appendChild(p);
+    }
+  }
+
+  const ring = `<div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="arc" cx="50" cy="50" r="44" pathLength="100"/></svg><b id="clock"></b></div>`;
+  const head = (s, label = 'BOSS RAID', withRing = false) => label === 'LEADERBOARD'
+    ? `<div class="head"><span class="badge gold">${label}</span><span class="info"><small>After level ${s.level}</small><b>Boss Raid</b></span></div>`
+    : `<div class="head"><span class="badge">${label}</span><span class="info"><small>Level ${s.level}</small><b>${esc(s.boss?.name || 'Boss Raid')}</b></span>${withRing ? ring : ''}</div>`;
+  const hpBar = () => `<div class="hp" id="hp"><i class="ghost" id="ghost"></i><i class="fill" id="fill"></i><span class="mark" style="left:33%"></span><span class="mark" style="left:66%"></span><b id="hpn"></b></div>`;
+
+  /** The fight screen is built once per boss; health, clock, hits and the top three change in place. */
+  function patchFight(s, now) {
+    const pct = s.maxHp ? (s.hp / s.maxHp) * 100 : 0;
+    $('fill').style.width = `${pct}%`;
+    $('ghost').style.width = `${pct}%`;
+    $('hp').className = `hp${pct <= 33 ? ' low' : pct <= 66 ? ' mid' : ''}`;
+    $('hpn').textContent = `${fmt(s.hp)} / ${fmt(s.maxHp)} HP`;
+    $('mon').classList.toggle('rage', s.stage === 2);
+    const left = Math.max(0, s.endsAt - now), all = s.fightSeconds * 1000;
+    $('arc').style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, (left / all) * 100)));
+    $('clock').textContent = s.phase === 'overtime' ? '0' : clock(left);
+    $('ring').classList.toggle('low', left <= 10_000);
+    if (s.weak !== lastWord) {
+      const w = $('word');
+      w.textContent = s.weak;
+      if (lastWord) { w.classList.remove('new'); void w.offsetWidth; w.classList.add('new'); }
+      lastWord = s.weak;
+    }
+    $('fl').innerHTML = s.phase === 'overtime' ? '<span class="hot">⏱ Time! Last hits landing…</span>' : '⚔️ Chat to attack!';
+    $('fr').textContent = `${s.fighters} fighter${s.fighters === 1 ? '' : 's'}`;
+    const top = s.top.map((t) => `<span class="hitter">${face(t)}<span class="who"><span class="nm">${esc(t.name)}</span><span class="d">${fmt(t.dmg)}</span></span></span>`).join('');
+    if ($('top').innerHTML !== top) $('top').innerHTML = top;
+    // New hits: damage numbers fly up around the boss, and it flinches.
+    const fresh = s.hits.filter((h) => h.id > lastHit).slice(0, 8).reverse();
+    if (fresh.length) {
+      lastHit = s.hits[0].id;
+      const mon = $('mon'), arena = $('arena');
+      mon.classList.remove('hit', 'big'); void mon.offsetWidth;
+      mon.classList.add('hit');
+      if (fresh.some((h) => h.crit || h.weak)) mon.classList.add('big');
+      fresh.forEach((h, i) => setTimeout(() => {
+        const d = document.createElement('div');
+        d.className = `dmg${h.weak ? ' weak' : h.crit ? ' crit' : ''}`;
+        d.style.left = `${12 + Math.random() * 76}%`;
+        d.style.top = `${8 + Math.random() * 58}%`;
+        d.innerHTML = `${h.weak ? '<em>WEAK SPOT</em>' : h.crit ? '<em>CRITICAL</em>' : ''}-${h.dmg}<small>${esc(h.name)}</small>`;
+        arena.appendChild(d);
+        setTimeout(() => d.remove(), 1400);
+      }, i * 90));
+    }
+  }
+
+  function setColor(s) {
+    if (s.boss?.color) document.documentElement.style.setProperty('--c', s.boss.color);
+  }
+
+  function render() {
+    const s = state;
+    if (!s) return;
+    const now = Date.now() + offset;
+    setColor(s);
+    switch (s.phase) {
+      case 'idle':
+        if (!showTeaser) { root.innerHTML = ''; lastKey = ''; return; }
+        if (lastKey === 'idle') return;
+        document.documentElement.style.setProperty('--c', '#ff6a3d');
+        return panel(`<div class="center"><span class="badge">BOSS RAID</span><div class="silhouettes"><span>🐉</span><span>👾</span><span>🐙</span></div>
+          <div class="shout">A boss is coming…</div><div class="sub">Get ready: every chat message is an attack!</div></div>`, 'idle');
+      case 'intro': {
+        const key = `i${s.level}`;
+        if (lastKey === key) return;
+        lastHit = s.hits[0]?.id ?? lastHit;
+        return panel(`${head(s)}<div class="shout red">A WILD BOSS APPEARS!</div>
+          <div class="arena" id="arena"><span class="floor"></span><span class="mon enter" id="mon">${esc(s.boss.emoji)}</span></div>
+          <div class="bname">${esc(s.boss.name)}</div><div class="sub">${fmt(s.maxHp)} HP · type anything in chat to attack!</div>`, key);
+      }
+      case 'fight':
+      case 'overtime': {
+        const key = `f${s.level}`;
+        if (lastKey !== key) {
+          lastWord = '';
+          panel(`${head(s, 'BOSS RAID', true)}
+            <div class="arena" id="arena"><span class="floor"></span><span class="mon" id="mon">${esc(s.boss.emoji)}</span></div>
+            ${hpBar()}
+            <div class="weakspot">Type <span class="word" id="word"></span> for 3× damage</div>
+            <div class="top" id="top"></div>
+            <div class="foot"><span id="fl"></span><span class="chip" id="fr"></span></div>`, key);
+        }
+        patchFight(s, now);
+        return;
+      }
+      case 'defeated': {
+        const key = `d${s.level}`;
+        if (lastKey === key) return;
+        const r = s.result;
+        const award = (lbl, v, pts) => (v ? `<div class="award"><div class="lbl">${lbl}</div>${face(v)}<div class="nm">${esc(v.name)}</div><div class="pts">${pts}</div></div>` : '');
+        panel(`${head(s)}<div class="arena" id="arena" style="height:calc(30 * var(--u))"><span class="floor"></span><span class="mon dead" id="mon">${esc(s.boss.emoji)}</span></div>
+          <div class="shout gold">DEFEATED!</div>
+          <div class="awards">${award('LAST HIT', r.lastHit, '+150 bonus')}${award('MVP', r.mvp, `${fmt(r.mvp?.dmg || 0)} damage · +100`)}</div>
+          <div class="stats"><span class="chip">${r.fighters} fighter${r.fighters === 1 ? '' : 's'}</span><span class="chip">${fmt(r.hits)} hits</span><span class="chip">${clock(r.seconds * 1000)}${r.seconds < 60 ? 's' : ''}</span></div>`, key);
+        if (confettiFor !== key) { confettiFor = key; confetti(); }
+        return;
+      }
+      case 'escaped': {
+        const key = `e${s.level}`;
+        if (lastKey === key) return;
+        const r = s.result;
+        const left = s.maxHp ? Math.ceil((s.hp / s.maxHp) * 100) : 0;
+        return panel(`${head(s)}<div class="arena" id="arena" style="height:calc(30 * var(--u))"><span class="floor"></span><span class="mon flee" id="mon">${esc(s.boss.emoji)}</span></div>
+          <div class="shout red">IT GOT AWAY!</div><div class="sub">${esc(s.boss.name)} escaped with ${left}% health left.${r.fighters ? ' Hit harder next time!' : ' Nobody attacked!'}</div>
+          ${r.mvp ? `<div class="stats"><span class="chip">Top hitter: ${esc(r.mvp.name)} · ${fmt(r.mvp.dmg)}</span></div>` : ''}`, key);
+      }
+      case 'leaderboard': {
+        const key = `lb${s.level}`;
+        if (lastKey === key) { const n = $('next'); if (n) n.textContent = `Next boss in ${clock(s.phaseEndsAt - now)}s`; return; }
+        const rows = s.leaderboard || [];
+        return panel(`${head(s, 'LEADERBOARD')}
+          ${rows.length ? `<div class="lb">${rows.map((r, i) => `<div class="row${i < 3 ? ` p${i + 1}` : ''}" style="animation-delay:${i * 80}ms"><span class="rk">${i + 1}</span>${face(r)}<span class="nm">${esc(r.name)}</span><span class="kills">${r.kills} win${r.kills === 1 ? '' : 's'}</span><span class="pts">${fmt(r.points)}</span></div>`).join('')}</div>`
+            : '<div class="sub">No points yet: beat a boss to score!</div>'}
+          <div class="sub" id="next">Next boss in ${clock(s.phaseEndsAt - now)}s</div>`, key);
+      }
+    }
+  }
+
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/events?role=overlay`);
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type !== 'boss') return;
+      state = msg.state;
+      offset = state.serverNow - Date.now();
+      render();
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  connect();
+  setInterval(render, 250); // countdown
+</script>
+</body>
+</html>

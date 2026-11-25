@@ -6,6 +6,7 @@ import { createOpenTdb } from './opentdb.mjs';
 import { createTrivia } from './trivia.mjs';
 import { createCards } from './cards.mjs';
 import { createFirst } from './first.mjs';
+import { createBoss } from './boss.mjs';
 import { createStats } from '../stats.mjs';
 
 /**
@@ -43,7 +44,32 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   }
   setInterval(() => clients.size && broadcastFirst(), 5000).unref(); // keeps countdowns honest
 
-  players = createTestPlayers({ chat, trivia, cards, first });
+  // Boss Raid: same for every page; hits arrive fast, so the game coalesces its updates.
+  const boss = await createBoss({ chat, onChange: () => { players?.onBossChange(); broadcastBoss(); } });
+  const bossMsg = () => ({ type: 'boss', state: { ...boss.state(), testPlayers: players?.count() ?? 0 } });
+  function broadcastBoss() {
+    const msg = bossMsg();
+    for (const [ws] of clients) send(ws, msg);
+  }
+  setInterval(() => clients.size && broadcastBoss(), 5000).unref();
+
+  players = createTestPlayers({ chat, trivia, cards, first, boss });
+
+  // The round games all read chat answers (A–D, 1/2, any message), so only one runs at a time:
+  // starting one stops the others. Fan Cards runs alongside any of them.
+  const ROUND_GAMES = {
+    trivia: { name: 'Trivia', running: () => !['idle', 'finished'].includes(trivia.publicState().phase), start: () => trivia.start(), stop: () => trivia.stop() },
+    first: { name: 'Which Came First?', running: () => first.state().phase !== 'idle', start: () => first.start(), stop: () => first.stop() },
+    boss: { name: 'Boss Raid', running: () => boss.running(), start: () => boss.start(), stop: () => boss.stop() },
+  };
+  function startGame(id) {
+    const stopped = [];
+    for (const [other, g] of Object.entries(ROUND_GAMES)) {
+      if (other !== id && g.running()) { g.stop(); stopped.push(g.name); }
+    }
+    ROUND_GAMES[id].start();
+    return { ok: true, stopped };
+  }
 
   let youtube = null; // onChange can fire before createYoutube resolves
   youtube = await createYoutube({ chat, baseUrl, onChange: () => youtube && broadcastStudio({ type: 'youtube', status: youtube.status() }) });
@@ -70,17 +96,23 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   const r = express.Router();
   r.get('/trivia', (_req, res) => res.json({ ...trivia.studioState(), testPlayers: players.count() }));
   r.get('/trivia/categories', wrap(async (_req, res) => res.json(await trivia.categories())));
-  r.post('/trivia/start', (_req, res) => { trivia.start(); res.json({ ok: true }); });
+  r.post('/trivia/start', (_req, res) => res.json(startGame('trivia')));
   r.post('/trivia/next', (_req, res) => { trivia.next(); res.json({ ok: true }); });
   r.post('/trivia/stop', (_req, res) => { trivia.stop(); res.json({ ok: true }); });
   r.post('/trivia/reset-scores', (_req, res) => { trivia.resetScores(); res.json({ ok: true }); });
   r.put('/trivia/settings', json, (req, res) => res.json(trivia.updateSettings(req.body || {})));
   r.get('/first', (_req, res) => res.json(firstMsg().state));
-  r.post('/first/start', (_req, res) => { first.start(); res.json({ ok: true }); });
+  r.post('/first/start', (_req, res) => res.json(startGame('first')));
   r.post('/first/next', (_req, res) => { first.next(); res.json({ ok: true }); });
   r.post('/first/stop', (_req, res) => { first.stop(); res.json({ ok: true }); });
   r.post('/first/reset-scores', (_req, res) => { first.resetScores(); res.json({ ok: true }); });
   r.put('/first/settings', json, (req, res) => res.json(first.updateSettings(req.body || {})));
+  r.get('/boss', (_req, res) => res.json(bossMsg().state));
+  r.post('/boss/start', (_req, res) => res.json(startGame('boss')));
+  r.post('/boss/next', (_req, res) => { boss.next(); res.json({ ok: true }); });
+  r.post('/boss/stop', (_req, res) => { boss.stop(); res.json({ ok: true }); });
+  r.post('/boss/reset-scores', (_req, res) => { boss.resetScores(); res.json({ ok: true }); });
+  r.put('/boss/settings', json, (req, res) => res.json(boss.updateSettings(req.body || {})));
   r.post('/cards/start', (_req, res) => { cards.start(); res.json({ ok: true }); });
   r.post('/cards/stop', (_req, res) => { cards.stop(); res.json({ ok: true }); });
   r.post('/cards/reset', (_req, res) => { cards.reset(); res.json({ ok: true }); });
@@ -91,6 +123,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     broadcastTrivia();
     broadcastCards();
     broadcastFirst();
+    broadcastBoss();
     res.json({ count: n });
   });
   app.use('/api/games', r);
@@ -170,6 +203,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       ws.on('error', () => {});
       send(ws, { type: 'trivia', state: role === 'studio' ? { ...trivia.studioState(), testPlayers: players.count() } : trivia.publicState() });
       send(ws, firstMsg());
+      send(ws, bossMsg());
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
         send(ws, cardsMsg());

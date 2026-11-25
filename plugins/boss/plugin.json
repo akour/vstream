@@ -1,0 +1,10 @@
+{
+  "name": "Boss Raid",
+  "description": "Chat fights a big boss together: every message is an attack. Run it from the Games tab.",
+  "width": 1000,
+  "height": 1180,
+  "transparent": true,
+  "params": [
+    { "key": "idle", "label": "When no game runs", "type": "select", "options": ["hide", "teaser"], "default": "teaser" }
+  ]
+}
