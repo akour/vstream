@@ -553,5 +553,14 @@ export async function createYoutube({ chat, baseUrl, onChange }) {
     connected: () => Boolean(cfg.refreshToken),
   };
 
-  return { metrics, status, setCredentials, importFromDeck, authUrl, finishAuth, finishFromAddress, disconnect, startChat, stopChat, ingestTarget, goLive, endBroadcast, onBroadcastEnded, adoptBroadcast };
+  /** Live chat we can post to right now (needs the API chat id), or ''. */
+  const postableChat = () => (live.state === 'live' && cfg.refreshToken && cfg.scope === SCOPE ? live.chatId : '');
+  /** Posts a line in the live chat as the signed-in channel (50 API quota units). */
+  async function sendChat(text) {
+    const liveChatId = postableChat();
+    if (!liveChatId) throw new Error('No YouTube live chat to post in.');
+    await api('liveChatMessages?part=snippet', { method: 'POST', body: { snippet: { liveChatId, type: 'textMessageEvent', textMessageDetails: { messageText: String(text).slice(0, 200) } } } });
+  }
+
+  return { metrics, status, sendChat, canPost: () => Boolean(postableChat()), setCredentials, importFromDeck, authUrl, finishAuth, finishFromAddress, disconnect, startChat, stopChat, ingestTarget, goLive, endBroadcast, onBroadcastEnded, adoptBroadcast };
 }

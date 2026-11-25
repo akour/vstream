@@ -161,7 +161,10 @@ details.more[open] summary { margin-bottom: 12px; }
 .av.lg { width: 44px; height: 44px; font-size: 15px; }
 .yt-av { background: var(--tally-soft); color: var(--tally); }
 .role { font: 700 9px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; border-radius: 4px; border: 1px solid currentColor; }
-.role.member { color: var(--member); } .role.mod { color: var(--mod); } .role.host { color: var(--cue); } .role.test { color: var(--text-3); } .role.tt { color: #ff3b6b; }
+.role.member { color: var(--member); } .role.mod { color: var(--mod); } .role.host { color: var(--cue); } .role.test { color: var(--text-3); } .role.tt { color: #ff3b6b; } .role.bot { color: var(--text-2); }
+.host-bot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.host-bot .muted { flex: 1; min-width: 160px; }
+.msg.bot .msg-text { color: var(--text-2); }
 
 /* app frame */
 .app { height: 100%; display: flex; flex-direction: column; }

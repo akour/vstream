@@ -80,7 +80,8 @@ export interface StatsState {
   sampleMs: number;
   quotaPaused: boolean;
 }
-export interface ChatMsg { id: string; author: string; authorId?: string; photo?: string; role?: '' | 'host' | 'mod' | 'member'; text: string; at: number; source: string }
+export interface ChatMsg { id: string; author: string; authorId?: string; photo?: string; role?: '' | 'host' | 'mod' | 'member'; text: string; at: number; source: string; bot?: boolean }
+export interface BotState { settings: { enabled: boolean; name: string; quietSeconds: number; tipEverySeconds: number }; log: { text: string; at: number; where: 'youtube' | 'preview' }[]; canPost: boolean }
 
 export interface FirstSide { name: string; emoji: string; when?: string }
 export interface FirstState {
@@ -126,6 +127,7 @@ export interface TiktokStatus {
   chat: { state: 'off' | 'connecting' | 'waiting' | 'live' | 'reconnecting' | 'error'; error: string; messages: number; viewers: number | null; roomId: string };
 }
 let tiktok: TiktokStatus | null = null;
+let bot: BotState | null = null;
 let boss: BossState | null = null;
 let first: FirstState | null = null;
 let trivia: TriviaState | null = null;
@@ -145,6 +147,7 @@ export const useBoss = () => useSyncExternalStore(sub, () => boss);
 export const useCards = () => useSyncExternalStore(sub, () => cards);
 export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
+export const useBot = () => useSyncExternalStore(sub, () => bot);
 export const useTiktok = () => useSyncExternalStore(sub, () => tiktok);
 export const useYoutube = () => useSyncExternalStore(sub, () => youtube);
 export const useEventsConnected = () => useSyncExternalStore(sub, () => connected);
@@ -172,6 +175,8 @@ function connect() {
       offset = msg.state.serverNow - Date.now();
     } else if (msg.type === 'stats') {
       stats = msg.state;
+    } else if (msg.type === 'bot') {
+      bot = msg.state;
     } else if (msg.type === 'tiktok') {
       tiktok = msg.status;
     } else if (msg.type === 'youtube') {

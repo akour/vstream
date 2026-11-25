@@ -96,6 +96,8 @@ function textScore(msgToks, option) {
 export function matchAnswer(text, options) {
   const toks = tokens(text);
   if (!toks.length || toks.length > 12) return null; // long messages are chat, not answers
+  // A letter typed again and again for emphasis: "bbb", "CCCC".
+  if (toks.length === 1 && /^([abcd])\1{1,7}$/.test(toks[0])) return { choice: LETTERS.indexOf(toks[0][0]), how: 'letter' };
 
   // Letter: alone, or after a lead-in ("answer b", "its c"), optionally followed by text.
   let letter = -1;

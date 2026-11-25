@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameApi, useChatLog, useTrivia, useYoutube, type ChatMsg } from '../games';
+import { gameApi, useBot, useChatLog, useTrivia, useYoutube, type ChatMsg } from '../games';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { useStore } from '../store';
 import { Avatar, Icon, RoleBadge, Switch, toast, useLocal } from './kit';
@@ -8,6 +8,22 @@ import { TiktokChat } from './Tiktok';
 
 /* ---------- chat ---------- */
 const CHAT_STATE: Record<string, string> = { connecting: 'Connecting to chat…', live: 'Reading your YouTube chat', reconnecting: 'Reconnecting to chat…', ended: 'Chat ended', error: 'Chat problem' };
+
+/** The host bot: one clearly named helper in the live chat. */
+function HostBot() {
+  const bot = useBot();
+  const yt = useYoutube();
+  if (!bot) return null;
+  const on = bot.settings.enabled;
+  const posting = yt?.chat.state === 'live' && yt.connected && !yt.needsReauth;
+  const set = (enabled: boolean) => gameApi('bot', 'PUT', { enabled }).then(() => toast(enabled ? 'Host bot on' : 'Host bot off')).catch((e) => toast(e.message, 'bad'));
+  return (
+    <div className="host-bot">
+      <label className="testers"><span>Host bot</span><Switch on={on} onChange={set} label="Host bot" /></label>
+      <span className="muted small">{!on ? 'Announces games and winners, answers !games, and gives a tip when chat goes quiet.' : posting ? 'Posts in your YouTube chat as your channel, marked 🤖.' : 'Preview: its lines show only here until your YouTube chat is connected.'}</span>
+    </div>
+  );
+}
 
 function ChatSource() {
   const yt = useYoutube();
@@ -29,6 +45,7 @@ function ChatSource() {
         <label className="testers"><span>Test viewers</span><Switch on={testers > 0} onChange={(on) => setTesters(on ? 8 : 0)} label="Test viewers" /></label>
       )}
       {c?.error && c.state !== 'live' && <span className="field-err">{c.error}</span>}
+      <HostBot />
     </div>
   );
 }
@@ -56,10 +73,10 @@ function ChatPanel() {
         {log.length === 0 ? (
           <div className="empty"><Icon n="chat" s={28} /><strong>No messages yet</strong><span>Your YouTube and TikTok chat show up here while you're live. Turn on test viewers to rehearse the games.</span></div>
         ) : log.map((m) => (
-          <div key={m.id} className={`msg${m.role === 'host' ? ' host' : ''}`}>
+          <div key={m.id} className={`msg${m.role === 'host' ? ' host' : ''}${m.bot ? ' bot' : ''}`}>
             <Avatar name={m.author} photo={m.photo} />
             <div className="msg-body">
-              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.role} />{m.source === 'test' && <span className="role test">Test</span>}{m.source === 'tiktok' && <span className="role tt">TikTok</span>}</span>
+              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.bot ? '' : m.role} />{m.source === 'test' && <span className="role test">Test</span>}{m.source === 'tiktok' && <span className="role tt">TikTok</span>}{m.bot && <span className="role bot">Bot</span>}</span>
               <span className="msg-text">{m.text}</span>
             </div>
             <button className="msg-act" onClick={() => show(m)} title="Show on stream for 8 seconds" aria-label={`Show ${m.author}'s message on stream`}><Icon n="pin" s={15} /></button>

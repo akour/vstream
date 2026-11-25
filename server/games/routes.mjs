@@ -1,6 +1,7 @@
 import express from 'express';
 import { createChatHub, PHOTO_URL } from '../chat.mjs';
 import { createTiktok } from '../tiktok.mjs';
+import { createHostBot } from '../host-bot.mjs';
 import { createTestPlayers } from '../test-players.mjs';
 import { createYoutube } from '../youtube.mjs';
 import { createOpenTdb } from './opentdb.mjs';
@@ -81,6 +82,10 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   let tiktok = null;
   tiktok = await createTiktok({ chat, onChange: () => tiktok && broadcastStudio({ type: 'tiktok', status: tiktok.status() }) });
 
+  // The host bot: a clearly named helper in the live chat (game moments, !games, rare tips).
+  let bot = null;
+  bot = createHostBot({ chat, youtube, games: { trivia, first, boss, cards }, onChange: () => bot && broadcastStudio({ type: 'bot', state: bot.state() }) });
+
   // Stream stats panel: viewers, chat, likes, views, health over the stream.
   const stats = await createStats({ chat, ingest, youtube, cards, onChange: () => broadcastStudio({ type: 'stats', state: stats.state() }) });
 
@@ -94,7 +99,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
 
   chat.subscribe((msg) => {
     for (const [ws, role] of clients) if (role === 'studio') send(ws, { type: 'chat', msg });
-  });
+  }, { bots: true });
 
   const json = express.json();
   const r = express.Router();
@@ -137,6 +142,8 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     chat.publish({ author, authorId: `test-${author}`, text: req.body?.text, photo: req.body?.photo, role: req.body?.role, source: 'test' });
     res.json({ ok: true });
   });
+  app.get('/api/bot', (_req, res) => res.json(bot.state()));
+  app.put('/api/bot', json, wrap(async (req, res) => { await bot.updateSettings(req.body || {}); res.json(bot.state()); }));
   app.get('/api/chat/recent', (_req, res) => res.json(chat.recent()));
   // "Show on stream": a chat message drawn over the program for 8 seconds (by the engine / the streaming window).
   app.post('/api/chat/highlight', json, (req, res) => {
@@ -220,6 +227,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
         send(ws, { type: 'tiktok', status: tiktok.status() });
+        send(ws, { type: 'bot', state: bot.state() });
         send(ws, cardsMsg());
         send(ws, { type: 'stats', state: stats.state() });
       }

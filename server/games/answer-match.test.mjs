@@ -61,3 +61,10 @@ test('chatter is not an answer', () => {
     assert.equal(pick(t, ronaldo), null, t);
   }
 });
+
+test('a letter repeated for emphasis', () => {
+  const opts = ['Madeira', 'Lisbon', 'Porto', 'Faro'];
+  assert.equal(matchAnswer('bbb', opts)?.choice, 1);
+  assert.equal(matchAnswer('DDDD!', opts)?.choice, 3);
+  assert.equal(matchAnswer('aab', opts), null);
+});

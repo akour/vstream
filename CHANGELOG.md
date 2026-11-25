@@ -10,6 +10,21 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+
+## 0.20.0 — Host bot and livelier test viewers (2026-11-25)
+
+- **Host bot** (Chat tab → *Host bot*): one clearly named helper, every line marked 🤖, never a fake
+  viewer. It announces a game starting (how to play), the Boss Raid weak spot word and the
+  winners, and answers **!games**. When chat has been quiet for 3 minutes it gives one tip, at
+  most every 5 minutes. It stays silent while chat is busy and while a question or vote is open,
+  never posts twice within 45 s, and never repeats itself. It posts in your YouTube chat as your
+  channel; until that chat is connected, its lines show only in vStream (to rehearse with).
+  Games and stats ignore its lines, so it never answers, votes or hits the boss.
+- **Test viewers have personalities**: aces, casuals, guessers, late answerers (to test the
+  delay grace), chatty ones and lurkers. Chat comes in waves; answers come as "b", "B!", "bbb",
+  "its B i think" or the answer text with typos; between games some chat and ask "!games".
+  Still only inside vStream: nothing reaches YouTube or TikTok.
+- Trivia understands a letter repeated for emphasis ("bbb", "DDDD").
 ## 0.19.0 — TikTok (2026-11-25)
 
 - **Stream to TikTok**: Go live → *TikTok*. Paste the server URL and stream key from TikTok LIVE
