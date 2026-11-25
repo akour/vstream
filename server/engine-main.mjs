@@ -8,7 +8,7 @@ import { createIngest } from './ingest.mjs';
 import { MEDIA_DIR, createMediaHost } from './media.mjs';
 import { createPluginHost } from './plugins.mjs';
 import { proxyHttp, proxyUpgrade } from './proxy.mjs';
-import { loadSettings } from './settings.mjs';
+import { loadSettings, rtmpTarget } from './settings.mjs';
 import { ENGINE_PORT, HOST, STUDIO_PORT, checkToken, internalToken, isStudioHttp, isStudioWs, sameOrigin } from './split.mjs';
 import { DATA_DIR, ROOT, UPLOAD_DIR, ensureDirs } from './storage.mjs';
 import { versionStatus } from './version.mjs';
@@ -55,13 +55,12 @@ const ingest = createIngest({
   // Destination address + key, server-side only. Called again for every FFmpeg (re)start.
   resolveTarget: async (destination) => {
     if (destination === 'youtube') return studio('target', { destination }, { tries: 3 });
-    const s = await loadSettings();
-    if (!s.streamKey) throw new Error('Add your stream key in Stream settings first.');
-    return { target: `${s.rtmpUrl}/${s.streamKey}`, redact: s.streamKey };
+    return rtmpTarget(await loadSettings(), destination);
   },
   hooks: {
-    onLive: (meta, destination) => destination === 'youtube' && studio('live', { meta }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio we are live:', e.message)),
-    onUserStop: (_meta, destination) => destination === 'youtube' && studio('user-stop', {}, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio the stream ended:', e.message)),
+    // YouTube: create/end the broadcast. TikTok: start/stop reading the LIVE chat.
+    onLive: (meta, destination) => ['youtube', 'tiktok'].includes(destination) && studio('live', { meta, destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio we are live:', e.message)),
+    onUserStop: (_meta, destination) => ['youtube', 'tiktok'].includes(destination) && studio('user-stop', { destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio the stream ended:', e.message)),
   },
 });
 const plugins = createPluginHost({ baseUrl: ENGINE_URL });

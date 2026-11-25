@@ -10,6 +10,17 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.19.0 — TikTok (2026-11-25)
+
+- **Stream to TikTok**: Go live → *TikTok*. Paste the server URL and stream key from TikTok LIVE
+  Studio (TikTok often gives a new key for each LIVE). The key stays in the backend.
+- **TikTok chat in the games**: add your TikTok @username (Go live, or the Chat tab) and every game
+  reads your TikTok LIVE chat, with names, pictures and host / mod / subscriber badges. It connects
+  by itself when you go live on TikTok, waits if the LIVE hasn't started yet, reconnects if it
+  drops, and also works while you stream to TikTok from elsewhere (*Connect TikTok chat*).
+- TikTok has no official chat API: this uses the unofficial tiktok-live-connector, which asks the
+  Euler Stream sign server to sign the connection (that service sees the @username being read).
+
 ## 0.18.0 — Boss Raid and a games hub (2026-11-25)
 
 - New game, **Boss Raid**: a giant boss appears and the whole chat fights it. Every message is an attack, crits fly, and the weak spot word (FIRE, INK…) hits 3× harder. Beat it before the clock runs out: damage becomes points, with bonuses for the last hit and the top hitter. Too slow and it escapes. Then the leaderboard and a tougher boss. Its health grows with every fighter who joins, so small and big chats both get a real fight.

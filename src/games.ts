@@ -121,6 +121,11 @@ export interface BossState {
   settings: { fightSeconds: number; difficulty: 'easy' | 'normal' | 'hard'; delaySeconds: number };
   testPlayers: number;
 }
+export interface TiktokStatus {
+  user: string;
+  chat: { state: 'off' | 'connecting' | 'waiting' | 'live' | 'reconnecting' | 'error'; error: string; messages: number; viewers: number | null; roomId: string };
+}
+let tiktok: TiktokStatus | null = null;
 let boss: BossState | null = null;
 let first: FirstState | null = null;
 let trivia: TriviaState | null = null;
@@ -140,6 +145,7 @@ export const useBoss = () => useSyncExternalStore(sub, () => boss);
 export const useCards = () => useSyncExternalStore(sub, () => cards);
 export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
+export const useTiktok = () => useSyncExternalStore(sub, () => tiktok);
 export const useYoutube = () => useSyncExternalStore(sub, () => youtube);
 export const useEventsConnected = () => useSyncExternalStore(sub, () => connected);
 /** Server time now (same machine, but keeps countdowns exact). */
@@ -166,6 +172,8 @@ function connect() {
       offset = msg.state.serverNow - Date.now();
     } else if (msg.type === 'stats') {
       stats = msg.state;
+    } else if (msg.type === 'tiktok') {
+      tiktok = msg.status;
     } else if (msg.type === 'youtube') {
       youtube = msg.status;
     } else if (msg.type === 'highlight') {

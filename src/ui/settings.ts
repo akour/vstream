@@ -2,11 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 /** The backend's stream settings (shared by the Go live sheet and Settings). */
 export interface Settings {
-  destination: 'file' | 'youtube' | 'rtmp';
+  destination: 'file' | 'youtube' | 'tiktok' | 'rtmp';
   youtubeTitle: string;
   youtubePrivacy: 'public' | 'unlisted' | 'private';
   rtmpUrl: string;
   hasStreamKey: boolean;
+  tiktokUrl: string;
+  hasTiktokKey: boolean;
   encoder: 'libx264' | 'h264_nvenc' | 'h264_vaapi';
   videoBitrateKbps: number;
   quality: 1280 | 1920;
@@ -30,7 +32,7 @@ export const useSettings = () => useSyncExternalStore((l) => (listeners.add(l), 
 export const settingsError = () => loadError;
 
 /** Saves a change; returns an error message, or ''. */
-export async function saveSettings(patch: Partial<Settings> & { streamKey?: string }): Promise<string> {
+export async function saveSettings(patch: Partial<Settings> & { streamKey?: string; tiktokKey?: string }): Promise<string> {
   try {
     const res = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
     const json = await res.json();

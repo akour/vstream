@@ -10,6 +10,7 @@ import { actions, useStore } from '../store';
 import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useNow, useSheet } from './kit';
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
 import { GAMES, startGame, useGameActivity, type GameId } from './Games';
+import { TiktokChat } from './Tiktok';
 
 /* ---------- YouTube account ---------- */
 /** Google sends the browser back to 127.0.0.1; from another machine (the Deck's studio on the laptop or phone) that page can't load. */
@@ -108,7 +109,7 @@ function GoLiveSheet() {
   const [starting, setStarting] = useState(false);
   useEffect(() => { listDevices('audioinput').then(setMics).catch(() => {}); }, []);
   if (!s) return <Sheet title="Go live"><div className="empty sm"><span className="spin" />Loading your settings…</div></Sheet>;
-  const save = (patch: Partial<Settings> & { streamKey?: string }) => saveSettings(patch).then(setErr);
+  const save = (patch: Partial<Settings> & { streamKey?: string; tiktokKey?: string }) => saveSettings(patch).then(setErr);
   const dest = s.destination;
   const ytReady = !!yt?.connected && !yt.needsReauth;
   const openScene = scenes.find((sc) => sc.id === open) ?? scenes[0];
@@ -118,6 +119,7 @@ function GoLiveSheet() {
       ? engine.state === 'running' ? { st: 'ok', label: 'Engine ready', detail: 'Draws and sends the stream; this window only controls it' } : { st: 'bad', label: 'The engine is not running', detail: engine.error || 'It starts by itself; give it a moment.' }
       : { st: 'ok', label: 'This window makes the stream', detail: 'Keep it open while you stream' },
     dest === 'youtube' ? (ytReady ? { st: 'ok', label: 'YouTube connected', detail: yt?.channelTitle || 'Signed in' } : { st: 'bad', label: "YouTube isn't connected", detail: 'Sign in below, or start with a test recording.' })
+      : dest === 'tiktok' ? (s.hasTiktokKey && s.tiktokUrl ? { st: 'ok', label: 'TikTok server and key saved', detail: s.tiktokUrl } : { st: 'bad', label: 'TikTok server URL and stream key needed', detail: 'Copy them from TikTok LIVE Studio.' })
       : dest === 'rtmp' ? (s.hasStreamKey && s.rtmpUrl ? { st: 'ok', label: 'Server and key saved', detail: s.rtmpUrl } : { st: 'bad', label: 'Server and stream key needed', detail: 'Paste what your platform gives you.' })
         : { st: 'ok', label: 'Test recording', detail: 'Saved on this machine; nobody sees it' },
     mic === 'none' ? { st: 'warn', label: 'No microphone', detail: 'The stream will have no voice.' } : { st: 'ok', label: 'Microphone', detail: micName },
@@ -135,7 +137,7 @@ function GoLiveSheet() {
     closeSheet();
     await startOutput({ micDeviceId: micDeviceId(), quality: s.quality });
   };
-  const label = dest === 'youtube' ? `Go live · ${s.youtubePrivacy[0].toUpperCase()}${s.youtubePrivacy.slice(1)}` : dest === 'rtmp' ? 'Go live' : 'Start test recording';
+  const label = dest === 'youtube' ? `Go live · ${s.youtubePrivacy[0].toUpperCase()}${s.youtubePrivacy.slice(1)}` : dest === 'tiktok' ? 'Go live on TikTok' : dest === 'rtmp' ? 'Go live' : 'Start test recording';
   return (
     <Sheet title="Go live" sub="Check the basics. You can switch scenes and run the games while you're live." wide
       foot={<>
@@ -144,7 +146,7 @@ function GoLiveSheet() {
         <button className={`btn ${dest === 'file' ? 'primary' : 'live'}`} disabled={blocked || starting} onClick={go}><span className="dot" />{label}</button>
       </>}>
       <Field label="Where to">
-        <Seg size="full" value={dest} label="Where to stream" onChange={(v) => save({ destination: v })} options={[['youtube', 'YouTube', 'youtube'], ['rtmp', 'Custom RTMP', 'globe'], ['file', 'Test recording', 'rec']]} />
+        <Seg size="full" value={dest} label="Where to stream" onChange={(v) => save({ destination: v })} options={[['youtube', 'YouTube', 'youtube'], ['tiktok', 'TikTok', 'tiktok'], ['rtmp', 'Custom RTMP', 'globe'], ['file', 'Test recording', 'rec']]} />
       </Field>
       {dest === 'youtube' && (ytReady ? (
         <div className="grid2">
@@ -156,6 +158,20 @@ function GoLiveSheet() {
           </Field>
         </div>
       ) : <YoutubeAccount busy={false} />)}
+      {dest === 'tiktok' && (<>
+        <div className="grid2">
+          <Field label="Server URL" hint="TikTok LIVE Studio → Go LIVE → Stream key / server URL.">
+            <input defaultValue={s.tiktokUrl} key={s.tiktokUrl} placeholder="rtmp://push-rtmp-….tiktokcdn.com/game/" aria-label="TikTok server URL" onBlur={(e) => e.target.value.trim() !== s.tiktokUrl && save({ tiktokUrl: e.target.value })} />
+          </Field>
+          <Field label={<>Stream key {s.hasTiktokKey && <em className="ok-t">· saved</em>}</>} hint="TikTok often makes a new key for each LIVE. Stays in vStream's backend.">
+            <div className="input-row">
+              <input type="password" autoComplete="off" value={key} placeholder={s.hasTiktokKey ? 'Paste to replace' : 'Paste your stream key'} onChange={(e) => setKey(e.target.value)} aria-label="TikTok stream key" />
+              <button className="btn sm" disabled={!key.trim()} onClick={async () => { await save({ tiktokKey: key }); setKey(''); }}>Save</button>
+            </div>
+          </Field>
+        </div>
+        <Field label="TikTok chat" hint="Your @username: the games read your LIVE chat. Connects by itself once you're live."><TiktokChat /></Field>
+      </>)}
       {dest === 'rtmp' && (
         <div className="grid2">
           <Field label="Server URL"><input defaultValue={s.rtmpUrl} placeholder="rtmp://live.example.com/app" aria-label="Server URL" onBlur={(e) => e.target.value !== s.rtmpUrl && save({ rtmpUrl: e.target.value })} /></Field>

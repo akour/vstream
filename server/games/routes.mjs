@@ -1,5 +1,6 @@
 import express from 'express';
-import { createChatHub } from '../chat.mjs';
+import { createChatHub, PHOTO_URL } from '../chat.mjs';
+import { createTiktok } from '../tiktok.mjs';
 import { createTestPlayers } from '../test-players.mjs';
 import { createYoutube } from '../youtube.mjs';
 import { createOpenTdb } from './opentdb.mjs';
@@ -77,6 +78,9 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     for (const [ws, role] of clients) if (role === 'studio') send(ws, msg);
   }
 
+  let tiktok = null;
+  tiktok = await createTiktok({ chat, onChange: () => tiktok && broadcastStudio({ type: 'tiktok', status: tiktok.status() }) });
+
   // Stream stats panel: viewers, chat, likes, views, health over the stream.
   const stats = await createStats({ chat, ingest, youtube, cards, onChange: () => broadcastStudio({ type: 'stats', state: stats.state() }) });
 
@@ -152,7 +156,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   const avatars = new Map(); // url -> { type, body }
   app.get('/api/avatar', wrap(async (req, res) => {
     const u = String(req.query.u || '');
-    if (!/^https:\/\/[a-z0-9.-]+\.(?:ggpht|googleusercontent)\.com\//.test(u)) throw new Error('Not a profile picture URL.');
+    if (!PHOTO_URL.test(u)) throw new Error('Not a profile picture URL.');
     let hit = avatars.get(u);
     if (!hit) {
       const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
@@ -183,6 +187,14 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   // The studio runs on another machine: the user pastes the address Google sent them to.
   yt.post('/finish', json, wrap(async (req, res) => { await youtube.finishFromAddress(req.body?.address); res.json(youtube.status()); }));
   app.use('/api/youtube', yt);
+
+  // ---- TikTok (chat only; streaming to TikTok is plain RTMP) ----
+  const tt = express.Router();
+  tt.get('/status', (_req, res) => res.json(tiktok.status()));
+  tt.put('/user', json, wrap(async (req, res) => { await tiktok.setUser(req.body?.user); res.json(tiktok.status()); }));
+  tt.post('/chat/start', wrap(async (_req, res) => { tiktok.startChat(); res.json(tiktok.status()); }));
+  tt.post('/chat/stop', (_req, res) => { tiktok.stopChat(); res.json(tiktok.status()); });
+  app.use('/api/tiktok', tt);
   app.get('/oauth/youtube/callback', async (req, res) => {
     try {
       await youtube.finishAuth(req.query);
@@ -197,6 +209,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   return {
     chat,
     youtube,
+    tiktok,
     attachEvents(ws, role) {
       clients.set(ws, role === 'studio' ? 'studio' : 'overlay');
       ws.on('close', () => clients.delete(ws));
@@ -206,6 +219,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       send(ws, bossMsg());
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
+        send(ws, { type: 'tiktok', status: tiktok.status() });
         send(ws, cardsMsg());
         send(ws, { type: 'stats', state: stats.state() });
       }

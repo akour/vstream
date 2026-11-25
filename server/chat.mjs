@@ -3,12 +3,15 @@
  * players) publishes here; games and the studio subscribe.
  *
  * Message: { id, author, authorId, photo, role, text, at, source }
- *   role = 'host' | 'mod' | 'member' (channel member) | '' from the YouTube chat badges.
- *   photo = the author's profile picture URL (YouTube only; '' otherwise).
+ *   role = 'host' | 'mod' | 'member' (channel member) | '' from the YouTube / TikTok chat badges.
+ *   photo = the author's profile picture URL (YouTube / TikTok; '' otherwise).
  *   at = when the message was *sent* (YouTube's publishedAt), in ms. Games
  *   use it rather than arrival time, so chat-fetch latency never makes an
  *   on-time answer look late.
  */
+/** Profile pictures we accept (and proxy at /api/avatar): YouTube's and TikTok's image servers. */
+export const PHOTO_URL = /^https:\/\/[a-z0-9.-]+\.(?:ggpht|googleusercontent|tiktokcdn|tiktokcdn-us|tiktokcdn-eu)\.com\//;
+
 export function createChatHub() {
   const subs = new Set();
   const seen = new Set();
@@ -26,7 +29,7 @@ export function createChatHub() {
       id,
       author: String(raw.author || 'Viewer').slice(0, 60),
       authorId: String(raw.authorId || raw.author || id).slice(0, 100),
-      photo: /^https:\/\/[a-z0-9.-]+\.(?:ggpht|googleusercontent)\.com\//.test(raw.photo || '') ? String(raw.photo).slice(0, 600) : '',
+      photo: PHOTO_URL.test(raw.photo || '') ? String(raw.photo).slice(0, 600) : '',
       role: ['host', 'mod', 'member'].includes(raw.role) ? raw.role : '', // YouTube chat badges
       text: text.slice(0, 300),
       at,

@@ -59,8 +59,16 @@ internal.post('/target', wrap(async (_req, res) => {
   const t = await games.youtube.ingestTarget();
   res.json({ target: `${t.rtmpUrl}/${t.streamKey}`, redact: t.streamKey });
 }));
-internal.post('/live', wrap(async (req, res) => { await games.youtube.goLive(req.body?.meta || {}); res.json({ ok: true }); }));
-internal.post('/user-stop', wrap(async (_req, res) => { await games.youtube.endBroadcast(); res.json({ ok: true }); }));
+internal.post('/live', wrap(async (req, res) => {
+  if (req.body?.destination === 'tiktok') { if (games.tiktok.status().user) games.tiktok.startChat(); }
+  else await games.youtube.goLive(req.body?.meta || {});
+  res.json({ ok: true });
+}));
+internal.post('/user-stop', wrap(async (req, res) => {
+  if (req.body?.destination === 'tiktok') games.tiktok.stopChat();
+  else await games.youtube.endBroadcast();
+  res.json({ ok: true });
+}));
 internal.post('/restored', wrap(async (req, res) => {
   if (req.body?.result === 'resumed') games.youtube.adoptBroadcast();
   else games.youtube.endBroadcast({ orphan: true });

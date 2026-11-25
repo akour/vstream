@@ -4,6 +4,7 @@ import { BUSY_STATES, useOutputStatus } from '../output';
 import { useStore } from '../store';
 import { Avatar, Icon, RoleBadge, Switch, toast, useLocal } from './kit';
 import { GamesPanel, useGameActivity } from './Games';
+import { TiktokChat } from './Tiktok';
 
 /* ---------- chat ---------- */
 const CHAT_STATE: Record<string, string> = { connecting: 'Connecting to chat…', live: 'Reading your YouTube chat', reconnecting: 'Reconnecting to chat…', ended: 'Chat ended', error: 'Chat problem' };
@@ -23,6 +24,7 @@ function ChatSource() {
         : yt?.connected
           ? <button className="link small" onClick={() => gameApi('youtube/chat/start', 'POST', {}).then(() => toast('Connecting to your live chat')).catch((e) => toast(e.message, 'bad'))} title="For a live you started elsewhere, or after the connection dropped">Connect to my live chat</button>
           : <span className="muted small">YouTube chat connects when you go live on YouTube.</span>}
+      <TiktokChat compact />
       {!busy && (
         <label className="testers"><span>Test viewers</span><Switch on={testers > 0} onChange={(on) => setTesters(on ? 8 : 0)} label="Test viewers" /></label>
       )}
@@ -52,12 +54,12 @@ function ChatPanel() {
       <ChatSource />
       <div className="chat-list" ref={listRef} onScroll={onScroll}>
         {log.length === 0 ? (
-          <div className="empty"><Icon n="chat" s={28} /><strong>No messages yet</strong><span>Your YouTube chat shows up here while you're live. Turn on test viewers to rehearse the games.</span></div>
+          <div className="empty"><Icon n="chat" s={28} /><strong>No messages yet</strong><span>Your YouTube and TikTok chat show up here while you're live. Turn on test viewers to rehearse the games.</span></div>
         ) : log.map((m) => (
           <div key={m.id} className={`msg${m.role === 'host' ? ' host' : ''}`}>
             <Avatar name={m.author} photo={m.photo} />
             <div className="msg-body">
-              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.role} />{m.source === 'test' && <span className="role test">Test</span>}</span>
+              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.role} />{m.source === 'test' && <span className="role test">Test</span>}{m.source === 'tiktok' && <span className="role tt">TikTok</span>}</span>
               <span className="msg-text">{m.text}</span>
             </div>
             <button className="msg-act" onClick={() => show(m)} title="Show on stream for 8 seconds" aria-label={`Show ${m.author}'s message on stream`}><Icon n="pin" s={15} /></button>
@@ -66,7 +68,7 @@ function ChatPanel() {
       </div>
       {!stick && <button className="jump" onClick={() => setStick(true)}>New messages<Icon n="down" s={14} /></button>}
       <form className="composer" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Test message: games see it, YouTube doesn't" maxLength={200} autoComplete="off" aria-label="Test chat message" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Test message: games see it, viewers don't" maxLength={200} autoComplete="off" aria-label="Test chat message" />
         <button className="btn sm primary" disabled={!text.trim()}>Send</button>
       </form>
     </div>

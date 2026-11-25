@@ -2,11 +2,14 @@ import { readJson, writeJson } from './storage.mjs';
 
 const FILE = 'settings.json';
 const DEFAULTS = {
-  destination: 'file', // 'file' = local test recording, 'youtube' = signed-in YouTube, 'rtmp' = custom server + key
+  destination: 'file', // 'file' = local test recording, 'youtube' = signed-in YouTube, 'tiktok' = TikTok server + key, 'rtmp' = custom server + key
   youtubeTitle: 'vStream live',
   youtubePrivacy: 'public',
   rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
   streamKey: '',
+  // TikTok LIVE Studio gives a server URL + stream key (often new for every LIVE).
+  tiktokUrl: '',
+  tiktokKey: '',
   encoder: 'h264_vaapi', // libx264 | h264_nvenc | h264_vaapi (GPU; keeps 1080x1920 real-time on laptops)
   videoBitrateKbps: 6000,
   // Height the browser encodes at (width = 9/16 of it). Chrome on Linux has only a
@@ -24,15 +27,25 @@ export async function loadSettings() {
 
 /** What the browser may see: never the stream key itself. */
 export function publicSettings(s) {
-  const { streamKey, ...rest } = s;
-  return { ...rest, hasStreamKey: Boolean(streamKey) };
+  const { streamKey, tiktokKey, ...rest } = s;
+  return { ...rest, hasStreamKey: Boolean(streamKey), hasTiktokKey: Boolean(tiktokKey) };
+}
+
+/** RTMP address + key for 'tiktok' / 'rtmp'. Server-side only. */
+export function rtmpTarget(s, destination) {
+  if (destination === 'tiktok') {
+    if (!s.tiktokUrl || !s.tiktokKey) throw new Error('Paste the TikTok server URL and stream key (from TikTok LIVE Studio) in Go live first.');
+    return { target: `${s.tiktokUrl}/${s.tiktokKey}`, redact: s.tiktokKey };
+  }
+  if (!s.streamKey) throw new Error('Add your stream key in Stream settings first.');
+  return { target: `${s.rtmpUrl}/${s.streamKey}`, redact: s.streamKey };
 }
 
 export async function updateSettings(patch) {
   const current = await loadSettings();
   const next = { ...current };
   if (patch.destination !== undefined) {
-    if (!['file', 'youtube', 'rtmp'].includes(patch.destination)) throw new Error('Unknown destination.');
+    if (!['file', 'youtube', 'tiktok', 'rtmp'].includes(patch.destination)) throw new Error('Unknown destination.');
     next.destination = patch.destination;
   }
   if (patch.rtmpUrl !== undefined) {
@@ -46,6 +59,16 @@ export async function updateSettings(patch) {
     next.streamKey = key;
   }
   if (patch.clearStreamKey) next.streamKey = '';
+  if (patch.tiktokUrl !== undefined) {
+    const url = String(patch.tiktokUrl).trim().replace(/\/+$/, '');
+    if (url && !/^rtmps?:\/\/[^\s/]+(\/[^\s]*)?$/i.test(url)) throw new Error('TikTok server URL must start with rtmp:// or rtmps://');
+    next.tiktokUrl = url;
+  }
+  if (typeof patch.tiktokKey === 'string' && patch.tiktokKey.trim()) {
+    const key = patch.tiktokKey.trim();
+    if (/\s/.test(key) || key.length > 300) throw new Error('That TikTok stream key does not look right.');
+    next.tiktokKey = key;
+  }
   if (patch.youtubeTitle !== undefined) {
     const t = String(patch.youtubeTitle).trim();
     if (!t || t.length > 100) throw new Error('Title must be 1–100 characters.');

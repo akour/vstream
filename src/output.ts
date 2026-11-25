@@ -100,7 +100,7 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
 
 export interface OutputStatus {
   state: 'idle' | 'connecting' | 'starting' | 'live' | 'reconnecting' | 'stopping' | 'stopped' | 'failed';
-  destination?: 'file' | 'youtube' | 'rtmp';
+  destination?: 'file' | 'youtube' | 'tiktok' | 'rtmp';
   startedAt?: number;
   stats?: { frame: number; fps: number; time: string; bitrate: string; speed: number } | null;
   error?: string;
