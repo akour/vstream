@@ -3,6 +3,7 @@ import './games'; // game state (cards, highlights) for drawing
 import { TAG_EDIT, TAG_MIC, TAG_MIC_OPUS, TAG_MONITOR, TAG_MONITOR_OPUS, TAG_PROGRAM, TAG_THUMB, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
 import { programCanvas, setEngineIdle } from './engine';
 import { allMediaStatuses, reloadMedia, setMediaPaused, startMediaSync } from './mediaSources';
+import { peekCameras } from './media';
 import { BUSY_STATES, onOutputStatus, outputStatusNow, rejoinIfLive, startOutput, stopOutput } from './output';
 import { allPluginStatuses, reloadPlugin, setPluginsPaused, startPluginSync } from './plugins';
 import { createOpusDecoder, createOpusEncoder, opusSupported, type OpusDecoderHandle } from './opus';
@@ -87,7 +88,7 @@ async function sendThumbs() {
   try {
     for (const scene of getState().project.scenes) {
       thumbCtx.setTransform(108 / 1080, 0, 0, 192 / 1920, 0, 0);
-      renderFrame(thumbCtx as unknown as CanvasRenderingContext2D, { scene, placeholders: false });
+      peekCameras(() => renderFrame(thumbCtx as unknown as CanvasRenderingContext2D, { scene, placeholders: false }));
       thumbCtx.setTransform(1, 0, 0, 1, 0, 0);
       const jpeg = new Uint8Array(await (await thumb.convertToBlob({ type: 'image/jpeg', quality: 0.7 })).arrayBuffer());
       const id = new TextEncoder().encode(scene.id).slice(0, 255);

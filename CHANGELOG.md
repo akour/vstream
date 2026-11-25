@@ -10,6 +10,12 @@ Every update gets a version and a short name, and the studio's top bar shows the
 Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour/vstream).
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
+## 0.17.1 — Camera lets go (2026-11-25)
+
+- A camera now switches off (and its light goes out) a few seconds after nothing shows it: layer hidden, deleted, or its scene off screen. Before, it stayed on until vStream was closed.
+- Scene thumbnails no longer turn a camera on by themselves.
+- Fixed: on a phone, the Edit tab crashed to a blank page on a new project.
+
 ## 0.17.0 — Game show look (2026-11-25)
 
 - Trivia and Which Came First? got a new look on stream that matches Fan Cards: a solid navy board, bold colours and a big countdown ring.

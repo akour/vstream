@@ -27,10 +27,12 @@ function Channel({ id, name, icon, volume, muted, onVolume, onMute, monitor, onM
 }
 
 /** The mixer for what's on screen: the microphone plus every layer with sound. */
+const MIC_DEFAULT = { volume: 1, muted: false };
+
 export function AudioStrip() {
   useAudioVersion();
   const scene = useStore((s) => findScene(s.project, s.project.liveSceneId));
-  const mic = useStore((s) => s.project.mic ?? { volume: 1, muted: false });
+  const mic = useStore((s) => s.project.mic ?? MIC_DEFAULT); // a shared default: a new object each time would re-render forever
   const rows = scene.layers.filter((l): l is AudioLayer => l.type === 'plugin' || l.type === 'media');
   const off = audioState() !== 'running';
   return (

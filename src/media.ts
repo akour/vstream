@@ -30,14 +30,35 @@ function makeVideo(stream: MediaStream) {
 const ready = (v?: HTMLVideoElement) => (v && v.readyState >= 2 && v.videoWidth > 0 ? v : null);
 
 // ---- cameras ----
-interface CamEntry { video?: HTMLVideoElement; stream?: MediaStream; error?: string }
+interface CamEntry { video?: HTMLVideoElement; stream?: MediaStream; error?: string; usedAt: number; closed?: boolean }
 const cams = new Map<string, CamEntry>();
+
+// A camera stays on only while a layer draws it: once nothing has asked for it for a few
+// seconds (layer hidden, deleted, or its scene off screen), it is switched off and its light goes out.
+const CAM_IDLE_MS = 4000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, e] of cams) {
+    if (now - e.usedAt < CAM_IDLE_MS) continue;
+    e.closed = true;
+    e.stream?.getTracks().forEach((t) => t.stop());
+    cams.delete(key);
+  }
+}, 1000);
+
+// Thumbnails only show a camera that is already on: they never turn one on or keep it on.
+let peeking = false;
+export function peekCameras<T>(fn: () => T): T {
+  peeking = true;
+  try { return fn(); } finally { peeking = false; }
+}
 
 export function cameraVideo(deviceId: string): HTMLVideoElement | null {
   const key = deviceId || 'default';
   let e = cams.get(key);
+  if (peeking) return ready(e?.video);
   if (!e) {
-    const entry: CamEntry = {};
+    const entry: CamEntry = { usedAt: Date.now() };
     cams.set(key, (e = entry));
     navigator.mediaDevices
       .getUserMedia({
@@ -50,10 +71,11 @@ export function cameraVideo(deviceId: string): HTMLVideoElement | null {
         audio: false,
       })
       .then((stream) => {
+        if (entry.closed) return stream.getTracks().forEach((t) => t.stop()); // let go while starting
         entry.stream = stream;
         entry.video = makeVideo(stream);
         stream.getVideoTracks()[0]?.addEventListener('ended', () => {
-          cams.delete(key);
+          if (cams.get(key) === entry) cams.delete(key);
           notify();
         });
         notify();
@@ -63,10 +85,13 @@ export function cameraVideo(deviceId: string): HTMLVideoElement | null {
         notify();
       });
   }
+  e.usedAt = Date.now();
   return ready(e.video);
 }
 export const cameraError = (deviceId: string) => cams.get(deviceId || 'default')?.error;
 export function retryCamera(deviceId: string) {
+  const e = cams.get(deviceId || 'default');
+  if (e) { e.closed = true; e.stream?.getTracks().forEach((t) => t.stop()); }
   cams.delete(deviceId || 'default');
   notify();
 }

@@ -3,6 +3,7 @@ import { activeHighlight, drawHighlight } from './highlight';
 import { isControl, isEngine } from './mode';
 import { remoteFrame, remoteVersion } from './remote';
 import { drawScene, renderFrame } from './renderer';
+import { peekCameras } from './media';
 import { actions, findScene, getState, programScene } from './store';
 import { thumbCanvases } from './thumbs';
 import { CANVAS_H, CANVAS_W, FPS } from './types';
@@ -184,7 +185,7 @@ function tick() {
       const scale = sizeView(canvas);
       const ctx = canvas.getContext('2d', { alpha: false })!;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      renderFrame(ctx, { scene, placeholders: false });
+      peekCameras(() => renderFrame(ctx, { scene, placeholders: false }));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
