@@ -12,8 +12,9 @@ import { readJson, writeJson } from './storage.mjs';
  *  - never two lines within 45 s, never the same line twice in a row.
  *
  * Where it posts: your YouTube live chat (as your channel; 50 API quota units a
- * line, so ~1 line a minute at most is cheap). When there's no YouTube chat to
- * post in, it "posts" only in vStream's chat list, so you can rehearse with it.
+ * line, so ~1 line a minute at most is cheap) or your Facebook live video (a
+ * comment as your Page). With neither to post in, it "posts" only in vStream's
+ * chat list, so you can rehearse with it.
  * Its own lines never reach the games (chat.mjs: bot messages).
  */
 
@@ -35,7 +36,9 @@ const TIPS = [
   'Points add up across rounds: the leaderboard shows the top players.',
 ];
 
-export function createHostBot({ chat, youtube, games, onChange, now = Date.now }) {
+export function createHostBot({ chat, youtube, facebook, games, onChange, now = Date.now }) {
+  const outs = [['youtube', youtube], ['facebook', facebook]].filter(([, o]) => o);
+  const postTo = () => outs.find(([, o]) => o.canPost?.()) || null;
   let settings = { ...BOT_DEFAULTS };
   let changed = false; // a change made before the saved settings loaded wins
   readJson(FILE, {}).then((s) => { if (!changed) settings = sanitize({ ...BOT_DEFAULTS, ...s }); }).catch(() => {});
@@ -66,13 +69,14 @@ export function createHostBot({ chat, youtube, games, onChange, now = Date.now }
     if (t - lastSaid.at < (important ? MIN_GAP_MS / 3 : MIN_GAP_MS)) return false;
     lastSaid = { text, at: t };
     const line = `🤖 ${text}`;
-    const where = youtube?.canPost?.() ? 'youtube' : 'preview';
+    const out = postTo();
+    const where = out ? out[0] : 'preview';
     log.push({ text: line, at: t, where });
     if (log.length > 20) log.shift();
     onChange?.();
-    if (where === 'youtube') {
+    if (out) {
       chat.markOwn(line);
-      sending = sending.then(() => youtube.sendChat(line)).catch((e) => {
+      sending = sending.then(() => out[1].sendChat(line)).catch((e) => {
         console.error('[host bot] could not post:', e.message);
         chat.publish({ author: settings.name, text: line, source: 'bot', role: 'host' }); // still show it here
       });
@@ -148,7 +152,7 @@ export function createHostBot({ chat, youtube, games, onChange, now = Date.now }
   timer.unref?.();
 
   return {
-    state: () => ({ settings, log: log.slice(-8), canPost: !!youtube?.canPost?.() }),
+    state: () => ({ settings, log: log.slice(-8), canPost: !!postTo(), postsTo: postTo()?.[0] || '' }),
     async updateSettings(patch) {
       changed = true;
       settings = sanitize({ ...settings, ...patch });

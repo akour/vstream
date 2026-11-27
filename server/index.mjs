@@ -61,11 +61,13 @@ internal.post('/target', wrap(async (_req, res) => {
 }));
 internal.post('/live', wrap(async (req, res) => {
   if (req.body?.destination === 'tiktok') { if (games.tiktok.status().user) games.tiktok.startChat(); }
+  else if (req.body?.destination === 'facebook') { if (games.facebook.status().connected) games.facebook.startChat(); }
   else await games.youtube.goLive(req.body?.meta || {});
   res.json({ ok: true });
 }));
 internal.post('/user-stop', wrap(async (req, res) => {
   if (req.body?.destination === 'tiktok') games.tiktok.stopChat();
+  else if (req.body?.destination === 'facebook') games.facebook.stopChat();
   else await games.youtube.endBroadcast();
   res.json({ ok: true });
 }));

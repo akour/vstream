@@ -1,6 +1,7 @@
 import express from 'express';
 import { createChatHub, PHOTO_URL } from '../chat.mjs';
 import { createTiktok } from '../tiktok.mjs';
+import { createFacebook } from '../facebook.mjs';
 import { createHostBot } from '../host-bot.mjs';
 import { createTestPlayers } from '../test-players.mjs';
 import { createYoutube } from '../youtube.mjs';
@@ -82,9 +83,12 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   let tiktok = null;
   tiktok = await createTiktok({ chat, onChange: () => tiktok && broadcastStudio({ type: 'tiktok', status: tiktok.status() }) });
 
+  let facebook = null;
+  facebook = await createFacebook({ chat, onChange: () => facebook && broadcastStudio({ type: 'facebook', status: facebook.status() }) });
+
   // The host bot: a clearly named helper in the live chat (game moments, !games, rare tips).
   let bot = null;
-  bot = createHostBot({ chat, youtube, games: { trivia, first, boss, cards }, onChange: () => bot && broadcastStudio({ type: 'bot', state: bot.state() }) });
+  bot = createHostBot({ chat, youtube, facebook, games: { trivia, first, boss, cards }, onChange: () => bot && broadcastStudio({ type: 'bot', state: bot.state() }) });
 
   // Stream stats panel: viewers, chat, likes, views, health over the stream.
   const stats = await createStats({ chat, ingest, youtube, cards, onChange: () => broadcastStudio({ type: 'stats', state: stats.state() }) });
@@ -202,6 +206,28 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   tt.post('/chat/start', wrap(async (_req, res) => { tiktok.startChat(); res.json(tiktok.status()); }));
   tt.post('/chat/stop', (_req, res) => { tiktok.stopChat(); res.json(tiktok.status()); });
   app.use('/api/tiktok', tt);
+
+  // ---- Facebook (Page chat via your own Meta app; streaming is RTMPS with the Live Producer key) ----
+  const fb = express.Router();
+  fb.get('/status', (_req, res) => res.json(facebook.status()));
+  fb.put('/credentials', json, wrap(async (req, res) => { await facebook.setCredentials(req.body || {}); res.json(facebook.status()); }));
+  fb.put('/page', json, wrap(async (req, res) => { await facebook.setPage(req.body?.pageId); res.json(facebook.status()); }));
+  fb.post('/chat/start', wrap(async (_req, res) => { facebook.startChat(); res.json(facebook.status()); }));
+  fb.post('/chat/stop', (_req, res) => { facebook.stopChat(); res.json(facebook.status()); });
+  fb.post('/disconnect', wrap(async (_req, res) => { await facebook.disconnect(); res.json(facebook.status()); }));
+  // Opened in a browser tab with the studio's own address: Facebook sends the browser back there.
+  fb.get('/connect', (req, res) => {
+    try { res.redirect(facebook.authUrl(req.query.origin)); } catch (e) { res.status(400).send(page('Facebook', e.message)); }
+  });
+  app.use('/api/facebook', fb);
+  app.get('/oauth/facebook/callback', async (req, res) => {
+    try {
+      await facebook.finishAuth(req.query);
+      res.send(page('Facebook connected', `Connected to ${facebook.status().pageName || 'your Page'}. You can close this tab and return to vStream.`));
+    } catch (e) {
+      res.status(400).send(page('Facebook sign-in failed', e.message));
+    }
+  });
   app.get('/oauth/youtube/callback', async (req, res) => {
     try {
       await youtube.finishAuth(req.query);
@@ -217,6 +243,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
     chat,
     youtube,
     tiktok,
+    facebook,
     attachEvents(ws, role) {
       clients.set(ws, role === 'studio' ? 'studio' : 'overlay');
       ws.on('close', () => clients.delete(ws));
@@ -227,6 +254,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
       if (role === 'studio') {
         send(ws, { type: 'youtube', status: youtube.status() });
         send(ws, { type: 'tiktok', status: tiktok.status() });
+        send(ws, { type: 'facebook', status: facebook.status() });
         send(ws, { type: 'bot', state: bot.state() });
         send(ws, cardsMsg());
         send(ws, { type: 'stats', state: stats.state() });

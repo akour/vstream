@@ -11,6 +11,7 @@ import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSh
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
 import { GAMES, startGame, useGameActivity, type GameId } from './Games';
 import { TiktokChat } from './Tiktok';
+import { FacebookChat } from './Facebook';
 
 /* ---------- YouTube account ---------- */
 /** Google sends the browser back to 127.0.0.1; from another machine (the Deck's studio on the laptop or phone) that page can't load. */
@@ -186,6 +187,7 @@ function GoLiveSheet() {
           </Field>
         </div>
       )}
+      {dest === 'facebook' && <Field label="Facebook chat" hint="For the games and the host bot. In Live Producer, choose to go live on your Page. Connects by itself once you're live."><FacebookChat /></Field>}
       {dest === 'rtmp' && (
         <div className="grid2">
           <Field label="Server URL"><input defaultValue={s.rtmpUrl} placeholder="rtmp://live.example.com/app" aria-label="Server URL" onBlur={(e) => e.target.value !== s.rtmpUrl && save({ rtmpUrl: e.target.value })} /></Field>

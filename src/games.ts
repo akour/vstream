@@ -81,7 +81,7 @@ export interface StatsState {
   quotaPaused: boolean;
 }
 export interface ChatMsg { id: string; author: string; authorId?: string; photo?: string; role?: '' | 'host' | 'mod' | 'member'; text: string; at: number; source: string; bot?: boolean }
-export interface BotState { settings: { enabled: boolean; name: string; quietSeconds: number; tipEverySeconds: number }; log: { text: string; at: number; where: 'youtube' | 'preview' }[]; canPost: boolean }
+export interface BotState { settings: { enabled: boolean; name: string; quietSeconds: number; tipEverySeconds: number }; log: { text: string; at: number; where: 'youtube' | 'facebook' | 'preview' }[]; canPost: boolean; postsTo: '' | 'youtube' | 'facebook' }
 
 export interface FirstSide { name: string; emoji: string; when?: string }
 export interface FirstState {
@@ -126,6 +126,18 @@ export interface TiktokStatus {
   user: string;
   chat: { state: 'off' | 'connecting' | 'waiting' | 'live' | 'reconnecting' | 'error'; error: string; messages: number; viewers: number | null; roomId: string };
 }
+export interface FacebookStatus {
+  configured: boolean;
+  appId: string;
+  connected: boolean;
+  needsReauth: boolean;
+  pages: { id: string; name: string }[];
+  pageId: string;
+  pageName: string;
+  canPost: boolean;
+  chat: { state: 'off' | 'finding' | 'waiting' | 'live' | 'error'; error: string; messages: number; viewers: number | null; videoId: string; hiddenNames: boolean };
+}
+let facebook: FacebookStatus | null = null;
 let tiktok: TiktokStatus | null = null;
 let bot: BotState | null = null;
 let boss: BossState | null = null;
@@ -149,6 +161,7 @@ export const useChatLog = () => useSyncExternalStore(sub, () => chat);
 export const useStats = () => useSyncExternalStore(sub, () => stats);
 export const useBot = () => useSyncExternalStore(sub, () => bot);
 export const useTiktok = () => useSyncExternalStore(sub, () => tiktok);
+export const useFacebook = () => useSyncExternalStore(sub, () => facebook);
 export const useYoutube = () => useSyncExternalStore(sub, () => youtube);
 export const useEventsConnected = () => useSyncExternalStore(sub, () => connected);
 /** Server time now (same machine, but keeps countdowns exact). */
@@ -177,6 +190,8 @@ function connect() {
       stats = msg.state;
     } else if (msg.type === 'bot') {
       bot = msg.state;
+    } else if (msg.type === 'facebook') {
+      facebook = msg.status;
     } else if (msg.type === 'tiktok') {
       tiktok = msg.status;
     } else if (msg.type === 'youtube') {

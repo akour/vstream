@@ -91,6 +91,7 @@ kbd { font: 600 10.5px/1 var(--f-mono); padding: 3px 5px; border-radius: 5px; bo
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
 .btn.danger-t { color: var(--tally); }
 .btn.yt { background: var(--tally); color: var(--on-tally); border-color: transparent; }
+.btn.fb { background: #1877f2; color: #fff; border-color: transparent; }
 .icon-btn { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 8px; color: var(--text-2); flex: none; }
 .icon-btn.lg { width: 36px; height: 36px; }
 .icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
@@ -161,7 +162,7 @@ details.more[open] summary { margin-bottom: 12px; }
 .av.lg { width: 44px; height: 44px; font-size: 15px; }
 .yt-av { background: var(--tally-soft); color: var(--tally); }
 .role { font: 700 9px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; border-radius: 4px; border: 1px solid currentColor; }
-.role.member { color: var(--member); } .role.mod { color: var(--mod); } .role.host { color: var(--cue); } .role.test { color: var(--text-3); } .role.tt { color: #ff3b6b; } .role.bot { color: var(--text-2); }
+.role.member { color: var(--member); } .role.mod { color: var(--mod); } .role.host { color: var(--cue); } .role.test { color: var(--text-3); } .role.tt { color: #ff3b6b; } .role.fb { color: #4a8cff; } .role.bot { color: var(--text-2); }
 .host-bot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; }
 .host-bot .muted { flex: 1; min-width: 160px; }
 .msg.bot .msg-text { color: var(--text-2); }
@@ -357,6 +358,12 @@ body.dragging-layer, body.dragging-layer * { cursor: grabbing !important; user-s
 .chat-source { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--sunken); flex: none; }
 .tt-row, .tt-user { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tt-user input { width: 150px; padding: 5px 8px; font-size: 12.5px; }
+.fb-box { display: grid; gap: 8px; }
+.fb-setup { display: grid; gap: 8px; }
+.fb-setup ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.45; }
+.fb-setup .input-row input { min-width: 0; flex: 1; }
+.copy-row { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+.copy-row code { font-size: 11.5px; padding: 2px 6px; border-radius: 5px; background: var(--surface-2, rgba(127,127,127,.12)); word-break: break-all; }
 .link.small svg { vertical-align: -2px; margin-right: 4px; }
 .testers { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
 .chat-list { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 8px 12px; display: flex; flex-direction: column; gap: 1px; }

@@ -3,7 +3,7 @@
  * players) publishes here; games and the studio subscribe.
  *
  * Message: { id, author, authorId, photo, role, text, at, source }
- *   role = 'host' | 'mod' | 'member' (channel member) | '' from the YouTube / TikTok chat badges.
+ *   role = 'host' | 'mod' | 'member' (channel member) | '' from the YouTube / TikTok chat badges (Facebook: your Page = host).
  *   photo = the author's profile picture URL (YouTube / TikTok; '' otherwise).
  *   bot = true for the host bot's own lines (locally, or echoed back by YouTube): only
  *   subscribers that ask for { bots: true } (the studio's chat list) get them; games

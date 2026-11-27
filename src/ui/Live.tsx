@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { Avatar, Icon, RoleBadge, Switch, toast, useLocal } from './kit';
 import { GamesPanel, useGameActivity } from './Games';
 import { TiktokChat } from './Tiktok';
+import { FacebookChat } from './Facebook';
 
 /* ---------- chat ---------- */
 const CHAT_STATE: Record<string, string> = { connecting: 'Connecting to chat…', live: 'Reading your YouTube chat', reconnecting: 'Reconnecting to chat…', ended: 'Chat ended', error: 'Chat problem' };
@@ -12,15 +13,14 @@ const CHAT_STATE: Record<string, string> = { connecting: 'Connecting to chat…'
 /** The host bot: one clearly named helper in the live chat. */
 function HostBot() {
   const bot = useBot();
-  const yt = useYoutube();
   if (!bot) return null;
   const on = bot.settings.enabled;
-  const posting = yt?.chat.state === 'live' && yt.connected && !yt.needsReauth;
+  const posting = bot.postsTo;
   const set = (enabled: boolean) => gameApi('bot', 'PUT', { enabled }).then(() => toast(enabled ? 'Host bot on' : 'Host bot off')).catch((e) => toast(e.message, 'bad'));
   return (
     <div className="host-bot">
       <label className="testers"><span>Host bot</span><Switch on={on} onChange={set} label="Host bot" /></label>
-      <span className="muted small">{!on ? 'Announces games and winners, answers !games, and gives a tip when chat goes quiet.' : posting ? 'Posts in your YouTube chat as your channel, marked 🤖.' : 'Preview: its lines show only here until your YouTube chat is connected.'}</span>
+      <span className="muted small">{!on ? 'Announces games and winners, answers !games, and gives a tip when chat goes quiet.' : posting === 'facebook' ? 'Comments on your Facebook live video as your Page, marked 🤖.' : posting ? 'Posts in your YouTube chat as your channel, marked 🤖.' : 'Preview: its lines show only here until your YouTube or Facebook chat is connected.'}</span>
     </div>
   );
 }
@@ -41,6 +41,7 @@ function ChatSource() {
           ? <button className="link small" onClick={() => gameApi('youtube/chat/start', 'POST', {}).then(() => toast('Connecting to your live chat')).catch((e) => toast(e.message, 'bad'))} title="For a live you started elsewhere, or after the connection dropped">Connect to my live chat</button>
           : <span className="muted small">YouTube chat connects when you go live on YouTube.</span>}
       <TiktokChat compact />
+      <FacebookChat compact />
       {!busy && (
         <label className="testers"><span>Test viewers</span><Switch on={testers > 0} onChange={(on) => setTesters(on ? 8 : 0)} label="Test viewers" /></label>
       )}
@@ -76,7 +77,7 @@ function ChatPanel() {
           <div key={m.id} className={`msg${m.role === 'host' ? ' host' : ''}${m.bot ? ' bot' : ''}`}>
             <Avatar name={m.author} photo={m.photo} />
             <div className="msg-body">
-              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.bot ? '' : m.role} />{m.source === 'test' && <span className="role test">Test</span>}{m.source === 'tiktok' && <span className="role tt">TikTok</span>}{m.bot && <span className="role bot">Bot</span>}</span>
+              <span className={`msg-name ${m.role || ''}`}>{m.author}<RoleBadge role={m.bot ? '' : m.role} />{m.source === 'test' && <span className="role test">Test</span>}{m.source === 'tiktok' && <span className="role tt">TikTok</span>}{m.source === 'facebook' && <span className="role fb">Facebook</span>}{m.bot && <span className="role bot">Bot</span>}</span>
               <span className="msg-text">{m.text}</span>
             </div>
             <button className="msg-act" onClick={() => show(m)} title="Show on stream for 8 seconds" aria-label={`Show ${m.author}'s message on stream`}><Icon n="pin" s={15} /></button>

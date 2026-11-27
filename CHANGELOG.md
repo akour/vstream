@@ -11,6 +11,14 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.22.0 — Facebook chat (2026-11-27)
+
+- **Facebook chat in the games.** vStream reads the comments of your Page's live video every 2 s. Trivia, Which Came First?, Boss Raid, Fan Cards and stats all work with Facebook viewers (shown with a Facebook badge).
+- **One-time setup** (Go live → Facebook → Facebook chat): make your own free Meta app, paste its App ID and App secret, then Connect Facebook and pick your Page. The app can stay in development mode. vStream keeps a Page token that doesn't expire. The token and the secret stay in the backend.
+- **Starts by itself** when you go live on Facebook, and stops when you end the stream. It can also be connected by hand from the Chat tab.
+- **The host bot** comments on your Facebook live video as your Page when that's where you're live.
+- Only Pages work: Facebook doesn't let apps read comments on personal-profile lives. If Facebook hides a commenter's name, each of their comments counts as a new player (the Chat tab says so).
+
 ## 0.21.0 — Facebook (2026-11-27)
 
 - Go live → Where to → **Facebook**: paste the stream key from Facebook Live Producer → Streaming software. The server (`rtmps://live-api-s.facebook.com:443/rtmp`) is filled in.

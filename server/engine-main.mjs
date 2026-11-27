@@ -59,8 +59,8 @@ const ingest = createIngest({
   },
   hooks: {
     // YouTube: create/end the broadcast. TikTok: start/stop reading the LIVE chat.
-    onLive: (meta, destination) => ['youtube', 'tiktok'].includes(destination) && studio('live', { meta, destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio we are live:', e.message)),
-    onUserStop: (_meta, destination) => ['youtube', 'tiktok'].includes(destination) && studio('user-stop', { destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio the stream ended:', e.message)),
+    onLive: (meta, destination) => ['youtube', 'tiktok', 'facebook'].includes(destination) && studio('live', { meta, destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio we are live:', e.message)),
+    onUserStop: (_meta, destination) => ['youtube', 'tiktok', 'facebook'].includes(destination) && studio('user-stop', { destination }, { tries: 20 }).catch((e) => console.error('[engine] could not tell the studio the stream ended:', e.message)),
   },
 });
 const plugins = createPluginHost({ baseUrl: ENGINE_URL });
