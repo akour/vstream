@@ -4,31 +4,32 @@ import { mediaStatus, reloadMedia, useMediaSourcesVersion } from '../mediaSource
 import { loadCatalog, pluginStatus, reloadPlugin, usePluginsVersion, type PluginInfo } from '../plugins';
 import { actions, editingSceneId, findScene, useStore } from '../store';
 import { CANVAS_H, CANVAS_W, type Fit, type Layer, type LayerPatch, type MediaLayer, type PluginLayer } from '../types';
-import { Field, Icon, Seg, Switch, toast, useOutside, type IconName } from './kit';
+import { Field, Icon, Seg, Switch, toast, useLocal, useOutside, type IconName } from './kit';
 
 /* ---------- what can be added ---------- */
 export type SourceKey = 'media' | 'text' | 'camera' | 'screen' | 'image' | 'plugin' | 'trivia' | 'cards' | 'first' | 'boss';
 export const TYPE_ICON: Record<SourceKey, IconName> = { media: 'video', text: 'text', camera: 'camera', screen: 'screen', image: 'image', plugin: 'globe', trivia: 'trivia', cards: 'cards', first: 'first', boss: 'boss' };
 export const TYPE_LABEL: Record<SourceKey, string> = { media: 'Video link', text: 'Text', camera: 'Camera', screen: 'Screen share', image: 'Image', plugin: 'Web page', trivia: 'Trivia', cards: 'Fan Cards', first: 'Which Came First?', boss: 'Boss Raid' };
-const SOURCES: [SourceKey, string][] = [
-  ['media', 'Twitch, YouTube or Kick link, or a video file'], ['text', 'Titles, calls to action, labels'], ['camera', 'A webcam on this computer'],
-  ['trivia', 'Chat answers A–D and climbs a leaderboard'], ['first', 'Chat votes which came first: Sharks or Dinosaurs?'], ['boss', 'Chat fights a giant boss together'], ['cards', 'Prints a trading card for each chatter'], ['image', 'PNG, JPG, GIF, WebP or SVG'],
-  ['plugin', 'Built-in widgets (ticker, alerts) or any web page'], ['screen', 'A window or screen of this computer'],
-];
+const DESC: Record<SourceKey, string> = {
+  media: 'A Twitch, YouTube or Kick link, or a file', camera: 'A webcam on this computer', screen: 'A window or screen of this computer',
+  text: 'Titles, calls to action, labels', image: 'PNG, JPG, GIF, WebP or SVG', plugin: 'Widgets (ticker, alerts) or any web page',
+  trivia: 'Chat answers A–D for points', first: 'Chat votes on which came first', boss: 'Chat fights a giant boss together', cards: 'A trading card for each chatter',
+};
+const SOURCE_GROUPS: [string, SourceKey[]][] = [['Sources', ['media', 'camera', 'screen', 'text', 'image', 'plugin']], ['Chat games', ['trivia', 'first', 'boss', 'cards']]];
 export const QUICK_ADD: SourceKey[] = ['media', 'text', 'camera', 'trivia', 'cards'];
 
-export function addSource(key: SourceKey, sceneId?: string) {
-  if (key === 'cards') return actions.addLayer('game', { game: 'cards', name: 'Fan Cards', background: '' }, sceneId);
+export function addSource(key: SourceKey, sceneId?: string, opts?: { select?: boolean }) {
+  if (key === 'cards') return actions.addLayer('game', { game: 'cards', name: 'Fan Cards', background: '' }, sceneId, opts);
   if (key === 'first') {
-    return actions.addLayer('plugin', { pluginId: 'first', name: 'Which Came First?', params: { a: '#4f8bff', b: '#ff5f8f', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId);
+    return actions.addLayer('plugin', { pluginId: 'first', name: 'Which Came First?', params: { a: '#4f8bff', b: '#ff5f8f', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId, opts);
   }
   if (key === 'boss') {
-    return actions.addLayer('plugin', { pluginId: 'boss', name: 'Boss Raid', params: { idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId);
+    return actions.addLayer('plugin', { pluginId: 'boss', name: 'Boss Raid', params: { idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId, opts);
   }
   if (key === 'trivia') {
-    return actions.addLayer('plugin', { pluginId: 'trivia', name: 'Trivia', params: { accent: '#6d8bff', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId);
+    return actions.addLayer('plugin', { pluginId: 'trivia', name: 'Trivia', params: { accent: '#6d8bff', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId, opts);
   }
-  return actions.addLayer(key, key === 'media' ? { name: 'Video link' } : key === 'plugin' ? { name: 'Web page' } : undefined, sceneId);
+  return actions.addLayer(key, key === 'media' ? { name: 'Video link' } : key === 'plugin' ? { name: 'Web page' } : undefined, sceneId, opts);
 }
 export function layerKey(l: Layer): SourceKey {
   if (l.type === 'game') return 'cards';
@@ -130,15 +131,20 @@ export function LayersPanel() {
   return (
     <section className="sec layers" aria-label="Layers">
       <div className="sec-head">
-        <span className="label">Layers · top first</span>
+        <span className="label" title="The top of the list is drawn on top">Layers</span>
         <div className="add-wrap" ref={ref}>
           <button className="btn sm primary" onClick={() => setAdding(!adding)} aria-expanded={adding}><Icon n="plus" s={15} />Add</button>
           {adding && (
             <div className="menu add-menu" role="menu">
-              {SOURCES.map(([k, desc]) => (
-                <button key={k} role="menuitem" className="menu-item" onClick={() => { addSource(k); setAdding(false); }}>
-                  <span className="menu-ico"><Icon n={TYPE_ICON[k]} s={17} /></span><span><strong>{TYPE_LABEL[k]}</strong><small>{desc}</small></span>
-                </button>
+              {SOURCE_GROUPS.map(([title, keys]) => (
+                <div key={title} role="group" aria-label={title}>
+                  <div className="menu-label">{title}</div>
+                  {keys.map((k) => (
+                    <button key={k} role="menuitem" className="menu-item" onClick={() => { addSource(k); setAdding(false); }}>
+                      <span className="menu-ico"><Icon n={TYPE_ICON[k]} s={17} /></span><span><strong>{TYPE_LABEL[k]}</strong><small>{DESC[k]}</small></span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           )}
@@ -300,7 +306,7 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
     case 'game':
       return (
         <>
-          <div className="tips"><span>Each viewer's first message prints their trading card; typing “card” prints another after a cooldown. Members, mods and you get a colored frame.</span><span>Run it from the Fan Cards tab on the right.</span></div>
+          <div className="tips"><span>Each viewer's first message prints their trading card; typing “card” prints another after a cooldown. Members, mods and you get a colored frame.</span><span>Turn the machine on and off in Games → Fan Cards.</span></div>
           <div className="opt-row"><span>Background</span><Switch on={!!layer.background} onChange={(v) => set({ background: v ? '#0d1022' : '' })} label="Background" /></div>
           {!!layer.background && <Swatches value={layer.background} onChange={(background) => set({ background })} label="Background color" />}
         </>
@@ -413,6 +419,7 @@ export function PropsPanel() {
 
 function SceneProps() {
   const scene = useStore((s) => findScene(s.project, editingSceneId(s.project)));
+  const [tipsOpen, setTipsOpen] = useLocal('vss.editTips', true); // open until you close it once
   return (
     <section className="sec props" aria-label="Scene">
       <div className="sec-head"><span className="label">Scene</span></div>
@@ -421,11 +428,13 @@ function SceneProps() {
         <div className="btn-row">
           <button className="btn sm" onClick={() => { actions.duplicateScene(scene.id); toast(`Duplicated ${scene.name}`); }}><Icon n="copy" s={15} />Duplicate</button>
         </div>
-        <div className="tips">
-          <strong>Editing on the stage</strong>
-          <span>Click a layer to select it. Drag to move, drag a handle to resize (Shift keeps the shape). Layers snap to the center and edges; hold Alt to place freely.</span>
-          <span>Arrow keys nudge by 1 px, Shift + arrows by 10 px. Delete removes the layer.</span>
-        </div>
+        <details className="more" open={tipsOpen} onToggle={(e) => setTipsOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary>Editing on the stage</summary>
+          <div className="tips">
+            <span>Click a layer to select it. Drag to move, drag a handle to resize (Shift keeps the shape). Layers snap to the center and edges; hold Alt to place freely.</span>
+            <span>Arrow keys nudge by 1 px, Shift + arrows by 10 px. Delete removes the layer. Press ? for all shortcuts.</span>
+          </div>
+        </details>
       </div>
     </section>
   );

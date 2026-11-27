@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import { RARITY, type FanCard } from '../cards';
 import { useStats, type LeaderRow, type StatsSample, type StatsSummary } from '../games';
-import { Icon, Kpi, Spark, fmtNum, human, timecode, toast, useSize } from './kit';
+import { Icon, Kpi, Spark, fmtNum, human, openSheet, timecode, toast, useSize } from './kit';
+import { saveSettings } from './settings';
 
 /* ---------- recap (after a stream, or a past stream) ---------- */
 export interface Recap { summary: StatsSummary; samples: StatsSample[]; leaders: LeaderRow[]; best: FanCard[]; fresh: boolean }
@@ -176,7 +177,9 @@ export function Insights() {
   const s = stats.summary;
   const live = stats.live && s;
   const hist = stats.history;
-  const recent = hist.slice(0, 7);
+  // Test recordings are listed, but nobody watched them: they'd drag every average to zero.
+  const recent = hist.filter((h) => h.destination !== 'file').slice(0, 7);
+  const tests = hist.length - hist.filter((h) => h.destination !== 'file').length;
   const sum = (k: keyof StatsSummary) => recent.reduce((a, h) => a + ((h[k] as number) || 0), 0);
   const best = recent.reduce<StatsSummary | null>((b, h) => (!b || (h.peak ?? 0) > (b.peak ?? 0) ? h : b), null);
   const health = s?.health ? HEALTH[s.health.status] : null;
@@ -203,7 +206,7 @@ export function Insights() {
           {stats.quotaPaused && <p className="field-h">YouTube's daily data allowance ran out, so views, health and subscribers pause for 15 minutes. Viewers, likes and chat keep updating.</p>}
         </section>
       )}
-      {recent.length ? (
+      {recent.length > 0 && (
         <>
           <section className="kpis k4">
             <Kpi k="Hours streamed" v={(sum('seconds') / 3600).toFixed(1)} sub={`Last ${recent.length} stream${recent.length === 1 ? '' : 's'}`} />
@@ -214,21 +217,26 @@ export function Insights() {
           <section className="card"><div className="card-head"><h2>Average viewers per stream</h2><span className="muted small">Oldest to newest</span></div>
             <Bars items={[...recent].reverse().map((h) => ({ label: new Date(h.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), v: h.avgViewers ?? 0 }))} />
           </section>
+        </>
+      )}
+      {!recent.length && !live && (
+        <section className="card"><div className="empty"><Icon n="stats" s={28} /><strong>No streams yet</strong>
+          <span>{tests ? 'Only test recordings so far: they are listed below but left out of the numbers. ' : ''}After your first stream you'll see viewers over time, the busiest chat moments, and how each stream compares.</span>
+          {!tests && <button className="btn sm" style={{ marginTop: 8 }} onClick={() => { void saveSettings({ destination: 'file' }).then(() => openSheet('golive')); }}><Icon n="rec" s={15} />Try a test recording</button>}</div></section>
+      )}
+      {hist.length > 0 && (
           <section className="card"><div className="card-head"><h2>Past streams</h2><span className="muted small">Select one for its recap</span></div>
             <div className="table-wrap"><table className="streams">
               <thead><tr><th>Date</th><th>Title</th><th className="r">Length</th><th className="r">Peak</th><th className="r">Avg</th><th className="r">Messages</th><th>Viewers</th></tr></thead>
               <tbody>{hist.map((h) => (
                 <tr key={h.startedAt} tabIndex={0} onClick={() => openRecap({ summary: h, samples: [], leaders: [], best: [], fresh: false })} onKeyDown={(e) => e.key === 'Enter' && openRecap({ summary: h, samples: [], leaders: [], best: [], fresh: false })}>
-                  <td>{fmtDay(h.startedAt)}</td><td className="ttl">{h.title || (h.destination === 'file' ? 'Test recording' : 'Stream')}</td>
+                  <td>{fmtDay(h.startedAt)}</td><td className="ttl">{h.destination === 'file' ? <span className="muted">Test recording</span> : h.title || 'Stream'}</td>
                   <td className="r">{human(h.seconds)}</td><td className="r">{fmtNum(h.peak)}</td><td className="r">{fmtNum(h.avgViewers)}</td><td className="r">{fmtNum(h.messages)}</td>
                   <td><Spark values={h.curve ?? []} w={80} h={22} /></td>
                 </tr>
               ))}</tbody>
             </table></div>
           </section>
-        </>
-      ) : !live && (
-        <section className="card"><div className="empty"><Icon n="stats" s={28} /><strong>No streams yet</strong><span>After your first stream you'll see viewers over time, the busiest chat moments, and how each stream compares.</span></div></section>
       )}
     </div>
   );

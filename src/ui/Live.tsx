@@ -1,14 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameApi, useBot, useChatLog, useTrivia, useYoutube, type ChatMsg } from '../games';
-import { BUSY_STATES, useOutputStatus } from '../output';
+import { gameApi, useBot, useChatLog, useYoutube, type ChatMsg } from '../games';
 import { useStore } from '../store';
 import { Avatar, Icon, RoleBadge, Switch, toast, useLocal } from './kit';
-import { GamesPanel, useGameActivity } from './Games';
+import { GamesPanel, useGameActivity, useTestViewers } from './Games';
 import { TiktokChat } from './Tiktok';
 import { FacebookChat } from './Facebook';
 
 /* ---------- chat ---------- */
-const CHAT_STATE: Record<string, string> = { connecting: 'Connecting to chat…', live: 'Reading your YouTube chat', reconnecting: 'Reconnecting to chat…', ended: 'Chat ended', error: 'Chat problem' };
+const YT_STATE: Record<string, string> = { connecting: 'Connecting…', live: 'Reading chat', reconnecting: 'Reconnecting…', ended: 'Chat ended', error: 'Chat problem' };
+
+/** Messages that came in since you last looked at the chat (history from before counts as read). */
+export function useUnreadChat(looking: boolean) {
+  const log = useChatLog();
+  const [seen, setSeen] = useState<string | null>(null);
+  const lastId = log.length ? log[log.length - 1].id : null;
+  useEffect(() => { if (lastId && (looking || seen === null)) setSeen(lastId); }, [looking, lastId, seen]);
+  if (looking || !lastId || seen === null) return 0;
+  const i = log.findIndex((m) => m.id === seen);
+  return log.slice(i + 1).filter((m) => !m.bot).length;
+}
+
+function YoutubeChat() {
+  const yt = useYoutube();
+  const c = yt?.chat;
+  if (c && c.state !== 'off') {
+    return <span className={`chip xs ${c.state === 'live' ? 'next' : c.state === 'error' ? 'tally' : 'cue'}`}>{c.state === 'live' ? <span className="dot" /> : <Icon n="youtube" s={12} />}YouTube · {YT_STATE[c.state]}</span>;
+  }
+  if (yt?.connected) {
+    return <button className="link small" onClick={() => gameApi('youtube/chat/start', 'POST', {}).then(() => toast('Connecting to your live chat')).catch((e) => toast(e.message, 'bad'))} title="For a live you started elsewhere, or after the connection dropped"><Icon n="youtube" s={14} />Connect YouTube chat</button>;
+  }
+  return <span className="src-idle" title="YouTube chat connects by itself when you go live on YouTube (sign in under Settings → Accounts)"><Icon n="youtube" s={14} />YouTube · when you go live</span>;
+}
 
 /** The host bot: one clearly named helper in the live chat. */
 function HostBot() {
@@ -17,36 +39,31 @@ function HostBot() {
   const on = bot.settings.enabled;
   const posting = bot.postsTo;
   const set = (enabled: boolean) => gameApi('bot', 'PUT', { enabled }).then(() => toast(enabled ? 'Host bot on' : 'Host bot off')).catch((e) => toast(e.message, 'bad'));
+  const where = !on ? 'announces games' : posting === 'facebook' ? 'comments as your Page' : posting ? 'posts in YouTube chat' : 'preview, shown only here';
   return (
-    <div className="host-bot">
-      <label className="testers"><span>Host bot</span><Switch on={on} onChange={set} label="Host bot" /></label>
-      <span className="muted small">{!on ? 'Announces games and winners, answers !games, and gives a tip when chat goes quiet.' : posting === 'facebook' ? 'Comments on your Facebook live video as your Page, marked 🤖.' : posting ? 'Posts in your YouTube chat as your channel, marked 🤖.' : 'Preview: its lines show only here until your YouTube or Facebook chat is connected.'}</span>
-    </div>
+    <label className="helper" title="Announces games and winners, answers !games, and gives a tip when chat goes quiet. Its lines are marked 🤖.">
+      <Switch on={on} onChange={set} label="Host bot" /><span>Host bot</span><span className="muted">· {where}</span>
+    </label>
   );
 }
 
 function ChatSource() {
   const yt = useYoutube();
-  const out = useOutputStatus();
-  const trivia = useTrivia();
+  const tv = useTestViewers();
   const c = yt?.chat;
-  const busy = BUSY_STATES.includes(out.state);
-  const testers = trivia?.testPlayers ?? 0;
-  const setTesters = (n: number) => gameApi('games/test-players', 'PUT', { count: n }).then(() => toast(n ? `${n} test viewers are playing` : 'Test viewers left')).catch((e) => toast(e.message, 'bad'));
   return (
     <div className="chat-source">
-      {c && c.state !== 'off'
-        ? <span className={`chip xs ${c.state === 'live' ? 'next' : c.state === 'error' ? 'tally' : 'cue'}`}>{c.state === 'live' ? <span className="dot" /> : null}{CHAT_STATE[c.state]}</span>
-        : yt?.connected
-          ? <button className="link small" onClick={() => gameApi('youtube/chat/start', 'POST', {}).then(() => toast('Connecting to your live chat')).catch((e) => toast(e.message, 'bad'))} title="For a live you started elsewhere, or after the connection dropped">Connect to my live chat</button>
-          : <span className="muted small">YouTube chat connects when you go live on YouTube.</span>}
-      <TiktokChat compact />
-      <FacebookChat compact />
-      {!busy && (
-        <label className="testers"><span>Test viewers</span><Switch on={testers > 0} onChange={(on) => setTesters(on ? 8 : 0)} label="Test viewers" /></label>
-      )}
+      <div className="cs-row">
+        <span className="label">Chat from</span>
+        <YoutubeChat />
+        <TiktokChat compact />
+        <FacebookChat compact />
+      </div>
+      <div className="cs-row">
+        {tv.show && <label className="helper" title="Simulated chatters who play the games: only inside vStream, never on your stream"><Switch on={tv.on} onChange={(on) => tv.set(on ? 8 : 0)} label="Test viewers" /><span>Test viewers</span></label>}
+        <HostBot />
+      </div>
       {c?.error && c.state !== 'live' && <span className="field-err">{c.error}</span>}
-      <HostBot />
     </div>
   );
 }
@@ -72,7 +89,7 @@ function ChatPanel() {
       <ChatSource />
       <div className="chat-list" ref={listRef} onScroll={onScroll}>
         {log.length === 0 ? (
-          <div className="empty"><Icon n="chat" s={28} /><strong>No messages yet</strong><span>Your YouTube and TikTok chat show up here while you're live. Turn on test viewers to rehearse the games.</span></div>
+          <div className="empty"><Icon n="chat" s={28} /><strong>No messages yet</strong><span>Chat from YouTube, TikTok and Facebook shows up here while you're live. Turn on test viewers to rehearse the games.</span></div>
         ) : log.map((m) => (
           <div key={m.id} className={`msg${m.role === 'host' ? ' host' : ''}${m.bot ? ' bot' : ''}`}>
             <Avatar name={m.author} photo={m.photo} />
@@ -86,7 +103,7 @@ function ChatPanel() {
       </div>
       {!stick && <button className="jump" onClick={() => setStick(true)}>New messages<Icon n="down" s={14} /></button>}
       <form className="composer" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Test message: games see it, viewers don't" maxLength={200} autoComplete="off" aria-label="Test chat message" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Test message: only games see it" maxLength={200} autoComplete="off" aria-label="Test chat message" />
         <button className="btn sm primary" disabled={!text.trim()}>Send</button>
       </form>
     </div>
@@ -101,8 +118,8 @@ export function LivePanel({ only, sources }: { only?: 'chat'; sources?: React.Re
   // Older versions had one tab per game: those land on Games now.
   const norm: SideTab = saved === 'sources' || saved === 'chat' ? saved : 'games';
   const tab: SideTab = norm === 'sources' && !sources ? 'chat' : norm;
-  const log = useChatLog();
   const on = useGameActivity();
+  const unread = useUnreadChat(tab === 'chat');
   // Picking a layer on the stage opens its properties.
   const selected = useStore((s) => s.selectedLayerId);
   const hasSources = !!sources;
@@ -113,7 +130,7 @@ export function LivePanel({ only, sources }: { only?: 'chat'; sources?: React.Re
   const anyGame = on.any;
   const tabs: [SideTab, string, React.ReactNode][] = [
     ...(sources ? [['sources', 'Sources', null] as [SideTab, string, React.ReactNode]] : []),
-    ['chat', 'Chat', log.length ? <span className="count">{log.length}</span> : null],
+    ['chat', 'Chat', unread ? <span className="count new">{unread > 99 ? '99+' : unread}</span> : null],
     ['games', 'Games', on.waiting ? <span className="count">{on.waiting}</span> : anyGame ? <span className="dot pulse" style={{ color: 'var(--cue)' }} /> : null],
   ];
   return (

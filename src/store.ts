@@ -126,7 +126,8 @@ export function makeLayer(type: LayerType): Layer {
       return { ...base, type, x: 240, y: 660, w: 600, h: 600, src: '', fit: 'contain' };
     case 'text':
       return {
-        ...base, type, x: 90, y: 1480, w: 900, h: 180, text: 'Your text here',
+        // The clear band under YouTube's live badge: games sit below it, the caption and chat at the bottom.
+        ...base, type, x: 60, y: 170, w: 960, h: 130, text: 'Your text here',
         fontFamily: 'Inter, system-ui, sans-serif', fontSize: 64, fontWeight: 800, color: '#ffffff',
         align: 'center', backgroundOn: true, background: '#000000aa', padding: 24, radius: 28, shadow: true,
       };
@@ -227,10 +228,11 @@ export const actions = {
     if (!t) return;
     setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId, programScene: s.project.studioMode ? cloneScene(findScene(s.project, t.toId)) : undefined } }));
   },
-  addLayer(type: LayerType, patch?: LayerPatch, sceneId = editingSceneId(state.project)) {
+  /** select: false when the layer is added for you (starting a game), so the panel you're in stays put. */
+  addLayer(type: LayerType, patch?: LayerPatch, sceneId = editingSceneId(state.project), { select = true }: { select?: boolean } = {}) {
     const layer = { ...makeLayer(type), ...patch } as Layer;
     updateScene(sceneId, (sc) => ({ ...sc, layers: [...sc.layers, layer] }));
-    setState((s) => ({ ...s, selectedLayerId: layer.id }));
+    if (select) setState((s) => ({ ...s, selectedLayerId: layer.id }));
     return layer;
   },
   /** Layer ids are unique across scenes, so this works for any scene (e.g. from the mixer). */

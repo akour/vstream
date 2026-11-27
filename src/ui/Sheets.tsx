@@ -7,7 +7,7 @@ import { listDevices } from '../media';
 import { isControl } from '../mode';
 import { BUSY_STATES, outputPerf, startOutput, stopOutput, useOutputStatus } from '../output';
 import { actions, useStore } from '../store';
-import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useNow, useSheet } from './kit';
+import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useLocal, useNow, useSheet, type IconName } from './kit';
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
 import { GAMES, startGame, useGameActivity, type GameId } from './Games';
 import { TiktokChat } from './Tiktok';
@@ -91,6 +91,7 @@ export function BroadcastStatus() {
 
 /* ---------- go live ---------- */
 type Check = { st: 'ok' | 'warn' | 'bad'; label: string; detail: string };
+const DESTINATIONS: [Settings['destination'], string, IconName][] = [['youtube', 'YouTube', 'youtube'], ['tiktok', 'TikTok', 'tiktok'], ['facebook', 'Facebook', 'facebook'], ['rtmp', 'Custom RTMP', 'globe'], ['file', 'Test recording', 'rec']];
 
 function GoLiveSheet() {
   const s = useSettings();
@@ -112,6 +113,8 @@ function GoLiveSheet() {
   if (!s) return <Sheet title="Go live"><div className="empty sm"><span className="spin" />Loading your settings…</div></Sheet>;
   const save = (patch: Partial<Settings> & { streamKey?: string; tiktokKey?: string; facebookKey?: string }) => saveSettings(patch).then(setErr);
   const dest = s.destination;
+  // A half-typed key belongs to the destination it was typed for.
+  const pickDest = (v: Settings['destination']) => { if (v !== dest) { setKey(''); void save({ destination: v }); } };
   const ytReady = !!yt?.connected && !yt.needsReauth;
   const openScene = scenes.find((sc) => sc.id === open) ?? scenes[0];
   const micName = mic === 'none' ? '' : mic ? mics.find((d) => d.deviceId === mic)?.label || 'Selected microphone' : 'System default';
@@ -128,6 +131,7 @@ function GoLiveSheet() {
     openScene.layers.length ? { st: 'ok', label: `Opens on “${openScene.name}”`, detail: `${openScene.layers.length} layer${openScene.layers.length === 1 ? '' : 's'}` } : { st: 'warn', label: `“${openScene.name}” is empty`, detail: 'Viewers see a blank screen until you switch.' },
   ];
   const blocked = checks.some((c) => c.st === 'bad');
+  const badCount = checks.filter((c) => c.st === 'bad').length;
   const go = async () => {
     setStarting(true);
     setMicChoice(mic);
@@ -143,12 +147,18 @@ function GoLiveSheet() {
   return (
     <Sheet title="Go live" sub="Check the basics. You can switch scenes and run the games while you're live." wide
       foot={<>
-        <span className="hint">{dest === 'youtube' && s.youtubePrivacy === 'public' ? 'Public: anyone can find it the moment it starts.' : dest === 'file' ? 'Records exactly like a real stream, without going out.' : ''}</span>
+        <span className={`hint${blocked ? ' bad' : ''}`}>{blocked ? `Fix ${badCount === 1 ? 'the item' : `the ${badCount} items`} marked ✕ below to go live.` : dest === 'youtube' && s.youtubePrivacy === 'public' ? 'Public: anyone can find it the moment it starts.' : dest === 'file' ? 'Records exactly like a real stream, without going out.' : ''}</span>
         <button className="btn ghost" onClick={closeSheet}>Cancel</button>
         <button className={`btn ${dest === 'file' ? 'primary' : 'live'}`} disabled={blocked || starting} onClick={go}><span className="dot" />{label}</button>
       </>}>
       <Field label="Where to">
-        <Seg size="full" value={dest} label="Where to stream" onChange={(v) => save({ destination: v })} options={[['youtube', 'YouTube', 'youtube'], ['tiktok', 'TikTok', 'tiktok'], ['facebook', 'Facebook', 'facebook'], ['rtmp', 'Custom RTMP', 'globe'], ['file', 'Test recording', 'rec']]} />
+        <div className="dest-grid" role="radiogroup" aria-label="Where to stream">
+          {DESTINATIONS.map(([id, name, icon]) => (
+            <button key={id} type="button" role="radio" aria-checked={dest === id} className={`dest${dest === id ? ' on' : ''}`} onClick={() => pickDest(id)}>
+              <Icon n={icon} s={20} /><span>{name}</span>
+            </button>
+          ))}
+        </div>
       </Field>
       {dest === 'youtube' && (ytReady ? (
         <div className="grid2">
@@ -241,9 +251,9 @@ function EndSheet() {
         <button className="btn ghost" onClick={closeSheet}>{test ? 'Keep recording' : 'Keep streaming'}</button>
         <button className="btn live" onClick={() => { closeSheet(); stopOutput(); }}>{test ? 'Stop recording' : starting ? 'Stop' : 'End stream'}</button>
       </>}>
-      <div className="kpis k3">
-        <Kpi k="On air" v={<span className="mono">{timecode(secs)}</span>} />
-        <Kpi k="Watching" v={test ? '—' : fmtNum(stats?.summary?.viewers)} />
+      <div className={`kpis ${test ? 'k2' : 'k3'}`}>
+        <Kpi k={test ? 'Recording' : 'On air'} v={<span className="mono">{timecode(secs)}</span>} />
+        {!test && <Kpi k="Watching" v={fmtNum(stats?.summary?.viewers)} />}
         <Kpi k="Messages" v={fmtNum(stats?.summary?.messages ?? 0)} />
       </div>
     </Sheet>
@@ -266,17 +276,23 @@ function PerfLine({ busy }: { busy: boolean }) {
   return <p className={bad ? 'field-err' : 'field-h'}>{isControl() ? 'Engine' : 'This window'}: {r.fps} fps · {r.late}% late frames · worst gap {r.worstMs} ms{busy && ` · ${o.sent} frames sent, ${o.dropped} repeated`}</p>;
 }
 
+type SettingsTab = 'stream' | 'accounts' | 'look';
+
 function SettingsSheet() {
   const s = useSettings();
   const out = useOutputStatus();
   const engine = useEngineInfo();
   const transition = useStore((st) => st.project.transition);
   const [err, setErr] = useState('');
+  const [saved, setTab] = useLocal<SettingsTab>('vss.setTab', 'stream');
+  const tab: SettingsTab = ['stream', 'accounts', 'look'].includes(saved) ? saved : 'stream';
   const busy = BUSY_STATES.includes(out.state);
   if (!s) return <Sheet title="Settings"><div className="empty sm"><span className="spin" />Loading…</div></Sheet>;
   const save = (patch: Partial<Settings>) => saveSettings(patch).then(setErr);
   return (
     <Sheet title="Settings" wide>
+      <Seg size="full" value={tab} label="Settings section" onChange={setTab} options={[['stream', 'Stream', 'cloud'], ['accounts', 'Accounts', 'users'], ['look', 'Look', 'sparkle']]} />
+      {tab === 'stream' && <>
       <section className="set-sec">
         <h3>Where your stream is made</h3>
         <div className="radio-cards" role="radiogroup" aria-label="Where your stream is made">
@@ -292,7 +308,6 @@ function SettingsSheet() {
         <PerfLine busy={busy} />
         {busy && <p className="field-h">End the stream to switch.</p>}
       </section>
-      <section className="set-sec"><h3>YouTube</h3><YoutubeAccount busy={busy} /><BroadcastStatus /></section>
       <section className="set-sec">
         <h3>Picture</h3>
         <div className="grid2">
@@ -321,8 +336,22 @@ function SettingsSheet() {
           </Field>
         )}
       </section>
-      <AppearanceSection />
-      <section className="set-sec"><button className="btn sm" onClick={() => openSheet('shortcuts')}><Icon n="kbd" s={15} />Keyboard shortcuts</button></section>
+      </>}
+      {tab === 'accounts' && <>
+        <section className="set-sec"><h3>YouTube</h3><YoutubeAccount busy={busy} /><BroadcastStatus /></section>
+        <section className="set-sec"><h3>TikTok</h3>
+          <p className="field-h">Chat for the games: just your @username, no sign-in. The stream key and server go in Go live → TikTok.</p>
+          <TiktokChat />
+        </section>
+        <section className="set-sec"><h3>Facebook</h3>
+          <p className="field-h">Chat for the games and the host bot. The stream key goes in Go live → Facebook.</p>
+          <FacebookChat />
+        </section>
+      </>}
+      {tab === 'look' && <>
+        <AppearanceSection />
+        <section className="set-sec"><button className="btn sm" onClick={() => openSheet('shortcuts')}><Icon n="kbd" s={15} />Keyboard shortcuts</button></section>
+      </>}
       {err && <p className="field-err">{err}</p>}
     </Sheet>
   );
@@ -350,7 +379,7 @@ function ShortcutsSheet() {
   const keys: [string, string[]][] = [
     ['Transition: put Preview on air (studio mode)', ['Space']], ['Pick a scene: into Preview (studio mode) or on air', ['1', '–', '9']], ['Switch to the studio or Insights', ['S', 'I']],
     ['Nudge the selected layer', ['←', '↑', '→', '↓']], ['Nudge by 10 px', ['Shift', '+ arrows']], ['Remove the selected layer', ['Delete']],
-    ['Keep the shape while resizing', ['Shift', '+ drag']], ['Place without snapping', ['Alt', '+ drag']], ['Close or deselect', ['Esc']],
+    ['Keep the shape while resizing', ['Shift', '+ drag']], ['Place without snapping', ['Alt', '+ drag']], ['Close or deselect', ['Esc']], ['Show this list', ['?']],
   ];
   return <Sheet title="Keyboard shortcuts"><ul className="keys">{keys.map(([t, ks]) => <li key={t}><span>{t}</span><span>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</span></li>)}</ul></Sheet>;
 }

@@ -157,11 +157,13 @@ export function StatsStrip({ compact }: { compact?: boolean }) {
     { k: 'Watching now', v: live && !test ? fmtNum(s?.viewers) : '—', sub: live ? (test ? 'Test recording' : `Peak ${fmtNum(s?.peak)}`) : 'Starts when you go live', spark: (stats?.samples ?? []).slice(-40).map((x) => x.v ?? 0) },
     { k: 'Chat per min', v: live ? (s?.chatPerMin ?? 0).toFixed(1) : '—', sub: live ? `${fmtNum(s?.messages)} messages · ${fmtNum(s?.chatters)} people` : 'Chat counts while live' },
     { k: 'Likes', v: live && !test ? fmtNum(s?.likes) : '—', sub: live && s?.subsGained != null ? `${s.subsGained >= 0 ? '+' : ''}${s.subsGained} subscribers` : 'YouTube likes' },
-    { k: 'Stream health', v: live ? (health ? health[0] : st.state === 'live' ? 'Sending' : '—') : 'Ready', tone: live ? health?.[1] : 'ok', sub: s?.fps != null ? `${s.fps} fps · ${s.kbps != null ? (s.kbps / 1000).toFixed(1) : '—'} Mbps` : 'Output fps and bitrate' },
+    { k: 'Stream health', v: live ? (health ? health[0] : compact && s?.fps != null ? `${s.fps} fps` : st.state === 'live' ? 'Sending' : '—') : 'Ready', tone: live ? health?.[1] : 'ok', sub: s?.fps != null ? `${s.fps} fps · ${s.kbps != null ? (s.kbps / 1000).toFixed(1) : '—'} Mbps` : 'Output fps and bitrate' },
   ];
+  // A test recording has no viewers or likes: in the slim live row, leave those cells out.
+  const shown = compact && test ? items.filter((it) => it.k !== 'Watching now' && it.k !== 'Likes') : items;
   return (
-    <div className={`strip${compact ? ' compact' : ''}`}>
-      {items.map((it) => (
+    <div className={`strip${compact ? ' compact' : ''}`} style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
+      {shown.map((it) => (
         <div key={it.k} title={`${it.k}: ${it.v} · ${it.sub}`}>
           <span className="label">{it.k}</span>
           <div className="strip-row"><strong className={it.tone ?? ''}>{it.v}</strong>{it.spark && !compact && live && <Spark values={it.spark} />}</div>
@@ -193,7 +195,7 @@ export function StudioCenter() {
         </label>
         {streaming && <StatsStrip compact />}
         <div className="stage-tools">
-          <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where YouTube's buttons, title and chat cover a vertical live"><Icon n="safe" s={14} />Shorts safe zones</button>
+          <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where the app's own badge, buttons, title and chat cover a vertical live (YouTube's layout; TikTok and Facebook are close)"><Icon n="safe" s={14} />Safe zones</button>
         </div>
       </div>
       {studio ? (

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { actions, useStore } from '../store';
 import type { Scene, TransitionKind } from '../types';
 import { Icon, Seg, Thumb, toast, useOutside } from './kit';
@@ -24,10 +24,19 @@ function SceneRow({ sc, i, studio }: { sc: Scene; i: number; studio: boolean }) 
   const toId = useStore((s) => s.transition?.toId);
   const count = useStore((s) => s.project.scenes.length);
   const [renaming, setRenaming] = useState(false);
-  const [menu, setMenu] = useState(false);
+  // The menu is fixed to the window: the scene list scrolls, and would cut it off.
+  const [menu, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
-  useOutside(ref, () => { setMenu(false); setConfirmDel(false); }, menu);
+  const close = () => { setMenuAt(null); setConfirmDel(false); };
+  const openAt = (x: number, y: number) => setMenuAt({ x: Math.max(8, Math.min(x, innerWidth - 236)), y: Math.max(8, Math.min(y, innerHeight - 300)) });
+  useOutside(ref, close, !!menu);
+  useEffect(() => {
+    if (!menu) return;
+    window.addEventListener('resize', close);
+    document.addEventListener('scroll', close, true);
+    return () => { window.removeEventListener('resize', close); document.removeEventListener('scroll', close, true); };
+  }, [menu]);
   const onAir = sc.id === live || sc.id === toId;
   const inPreview = studio && sc.id === preview;
   const active = studio ? inPreview : sc.id === live;
@@ -47,7 +56,8 @@ function SceneRow({ sc, i, studio }: { sc: Scene; i: number; studio: boolean }) 
   return (
     <li className={cls} ref={ref}>
       <button className="scene-hit" onClick={() => actions.selectScene(sc.id)} onDoubleClick={() => setRenaming(true)}
-        title={studio ? 'Click to load it into Preview · double-click to rename' : 'Click to switch to it on air · double-click to rename'}>
+        onContextMenu={(e) => { e.preventDefault(); openAt(e.clientX, e.clientY); }}
+        title={`${studio ? 'Click to load it into Preview' : 'Click to switch to it on air'} · double-click to rename · right-click for more`}>
         <Thumb sceneId={sc.id} w={46} />
         <span className="scene-meta">
           <span className="scene-name">{sc.name}</span>
@@ -59,15 +69,15 @@ function SceneRow({ sc, i, studio }: { sc: Scene; i: number; studio: boolean }) 
         </span>
         {i < 9 && <kbd className="scene-key">{i + 1}</kbd>}
       </button>
-      <button className="icon-btn scene-more" onClick={() => setMenu(!menu)} aria-label={`Options for ${sc.name}`} aria-expanded={menu}><Icon n="dots" /></button>
+      <button className="icon-btn scene-more" onClick={(e) => { if (menu) return close(); const r = e.currentTarget.getBoundingClientRect(); openAt(r.left, r.bottom + 4); }} aria-label={`Options for ${sc.name}`} aria-expanded={!!menu}><Icon n="dots" /></button>
       {menu && (
-        <div className="menu scene-menu" role="menu">
-          <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setRenaming(true); }}><span className="menu-ico"><Icon n="edit" s={16} /></span><strong>Rename</strong></button>
-          <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); actions.duplicateScene(sc.id); toast(`Duplicated ${sc.name}`); }}><span className="menu-ico"><Icon n="copy" s={16} /></span><strong>Duplicate</strong></button>
+        <div className="menu scene-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          <button role="menuitem" className="menu-item" onClick={() => { close(); setRenaming(true); }}><span className="menu-ico"><Icon n="edit" s={16} /></span><strong>Rename</strong></button>
+          <button role="menuitem" className="menu-item" onClick={() => { close(); actions.duplicateScene(sc.id); toast(`Duplicated ${sc.name}`); }}><span className="menu-ico"><Icon n="copy" s={16} /></span><strong>Duplicate</strong></button>
           <button role="menuitem" className="menu-item" disabled={i === 0} onClick={() => actions.moveScene(sc.id, -1)}><span className="menu-ico"><Icon n="up" s={16} /></span><strong>Move up</strong></button>
           <button role="menuitem" className="menu-item" disabled={i === count - 1} onClick={() => actions.moveScene(sc.id, 1)}><span className="menu-ico"><Icon n="down" s={16} /></span><strong>Move down</strong></button>
           {confirmDel
-            ? <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); actions.deleteScene(sc.id); toast(`Deleted ${sc.name}`); }}><span className="menu-ico danger"><Icon n="trash" s={16} /></span><span><strong>Delete for good</strong><small>Its layers go too</small></span></button>
+            ? <button role="menuitem" className="menu-item" onClick={() => { close(); actions.deleteScene(sc.id); toast(`Deleted ${sc.name}`); }}><span className="menu-ico danger"><Icon n="trash" s={16} /></span><span><strong>Delete for good</strong><small>Its layers go too</small></span></button>
             : <button role="menuitem" className="menu-item" disabled={onAir || count < 2} onClick={() => setConfirmDel(true)}><span className="menu-ico"><Icon n="trash" s={16} /></span><span><strong>Delete</strong>{onAir && <small>On air: put another scene on air first</small>}</span></button>}
         </div>
       )}
@@ -80,11 +90,11 @@ export function ScenesRail() {
   const studio = useStore((s) => s.project.studioMode);
   return (
     <aside className="rail" aria-label="Scenes">
-      <div className="sec-head">
-        <span className="label">Scenes</span>
-        <button className="icon-btn" onClick={() => { const sc = actions.addScene(); toast(`Added ${sc.name}`); }} title="New scene" aria-label="New scene"><Icon n="plus" /></button>
-      </div>
-      <ol className="scene-list">{scenes.map((sc, i) => <SceneRow key={sc.id} sc={sc} i={i} studio={studio} />)}</ol>
+      <div className="sec-head"><span className="label">Scenes</span></div>
+      <ol className="scene-list">
+        {scenes.map((sc, i) => <SceneRow key={sc.id} sc={sc} i={i} studio={studio} />)}
+        <li><button className="scene-add" onClick={() => { const sc = actions.addScene(); toast(`Added ${sc.name}`); }} title="New scene" aria-label="New scene"><Icon n="plus" s={16} /><span>New scene</span></button></li>
+      </ol>
       <div className="rail-foot">{studio ? 'Click a scene to load it into Preview, edit it, then hit Transition (Space). Keys 1–9 pick.' : 'Click a scene to switch to it on air. Turn on Studio mode to prepare a scene before it goes on air.'}</div>
     </aside>
   );

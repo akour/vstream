@@ -11,6 +11,33 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.23.0 — Look and feel pass (2026-11-27)
+
+A full UX review of every screen (desktop, narrow, phone, light and dark, idle and live), and fixes for what it found.
+
+**Fixed**
+- The scene menu (Rename, Duplicate, Delete) is no longer cut off by the scene list, and right-click opens it, including on the narrow rail where the ⋯ button is hidden.
+- Go live: the Custom RTMP and Test recording icons were squashed into dots. Destinations are now tiles (icon over the name).
+- Starting a game from the Games tab no longer jumps the panel to Sources.
+- New text layers (and the starter "Welcome to the stream!") start in the clear band under the live badge, not under YouTube's title and chat or behind the games.
+- Phone: you can add scenes (a New scene tile), and the chat's message box stays in view however long the chat gets.
+- A half-typed stream key no longer carries over when you switch destination.
+- Keyboard focus shows on the games list again.
+- The Boss Raid overlay wraps long boss names instead of cutting them ("Lava G…").
+- Insights leaves test recordings out of the totals and averages (they're still listed).
+- Stale text: the "Fan Cards tab" that no longer exists, and a chat empty state that left out Facebook.
+
+**Look**
+- Light theme: accent-colored text (links, ranks, host names) is now darkened until it's readable, and the red, green and orange status colors are stronger.
+- Disabled buttons are plain grey instead of a muddy brown or red.
+- The live stats row shows label and value only (details in the tooltip), and leaves out viewers and likes on a test recording.
+- Chat: a tidy header ("Chat from" YouTube, TikTok, Facebook; then Test viewers and Host bot), and the tab badge counts unread messages only.
+- The Add menu is grouped (Sources, Chat games) and fits without scrolling.
+- Settings has three tabs: Stream, Accounts (YouTube, TikTok and Facebook together) and Look.
+- Go live says why the button is disabled ("Fix the item marked ✕ below").
+- A visible "New scene" row, a calmer games list, collapsible editing tips, "Safe zones" (not just Shorts), a clearer record icon, and a "Try a test recording" button on an empty Insights page.
+- Test viewers follow one rule everywhere: available unless you're live for real.
+
 ## 0.22.0 — Facebook chat (2026-11-27)
 
 - **Facebook chat in the games.** vStream reads the comments of your Page's live video every 2 s. Trivia, Which Came First?, Boss Raid, Fan Cards and stats all work with Facebook viewers (shown with a Facebook badge).

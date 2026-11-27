@@ -33,11 +33,34 @@ export function setAppearance(patch: Partial<Appearance>) {
   listeners.forEach((l) => l());
 }
 
+const rgbOf = (hex: string) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+function luminance([r, g, b]: number[]) {
+  const [R, G, B] = [r, g, b].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+}
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const toHex = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
 /** Dark or light text, whichever reads better on the accent. */
 function inkFor(hex: string) {
-  const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? '#15120A' : '#FFFFFF';
+  return luminance(rgbOf(hex)) > 0.35 ? '#15120A' : '#FFFFFF';
+}
+
+/**
+ * The accent as text (links, ranks, host names): amber reads well on the dark desk but
+ * not on the light one, so mix it toward black (light) or white (dark) until it passes 4.5:1
+ * against the panels.
+ */
+function textAccent(hex: string, theme: 'dark' | 'light') {
+  const panel = theme === 'light' ? [0xe6, 0xe7, 0xe2] : [0x10, 0x12, 0x16];
+  const toward = theme === 'light' ? 0 : 255;
+  const base = rgbOf(hex);
+  const bg = luminance(panel);
+  for (let t = 0; t <= 1; t += 0.05) {
+    const mix = base.map((v) => v + (toward - v) * t);
+    if (contrast(luminance(mix), bg) >= 4.5) return toHex(mix);
+  }
+  return theme === 'light' ? '#000000' : '#ffffff';
 }
 
 const systemDark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -51,6 +74,7 @@ export function apply() {
   const n = parseInt(hex.slice(1), 16);
   root.style.setProperty('--cue', hex);
   root.style.setProperty('--cue-ink', inkFor(hex));
+  root.style.setProperty('--cue-text', textAccent(hex, theme));
   root.style.setProperty('--cue-soft', `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${theme === 'light' ? 0.16 : 0.14})`);
 }
 

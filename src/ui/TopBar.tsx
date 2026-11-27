@@ -4,7 +4,7 @@ import { useStats, useYoutube } from '../games';
 import { isControl } from '../mode';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, useStore, type Mode } from '../store';
-import { Icon, fmtNum, openSheet, timecode, useNow, type IconName } from './kit';
+import { Icon, fmtNum, openSheet, setLocal, timecode, useNow, type IconName } from './kit';
 
 export function Brand() {
   return <span className="brand"><span className="mark" /><span className="brand-word">vstream</span></span>;
@@ -14,11 +14,12 @@ export const MODES: [Mode, string, IconName, string][] = [['studio', 'Studio', '
 
 export function EngineChip() {
   const info = useEngineInfo();
-  if (!isControl()) return <button className="chip engine" onClick={() => openSheet('settings')} title="Where your stream is made"><span className="dot ok" />This window</button>;
+  const open = () => { setLocal('vss.setTab', 'stream'); openSheet('settings'); };
+  if (!isControl()) return <button className="chip engine" onClick={open} title="Where your stream is made"><span className="dot ok" />This window</button>;
   const up = info.state === 'running';
   const label = { running: 'Engine', starting: 'Engine starting', down: 'Engine down', unknown: 'Connecting' }[info.state];
   return (
-    <button className="chip engine" onClick={() => openSheet('settings')} title={info.error || 'The vStream engine draws and sends your stream'}>
+    <button className="chip engine" onClick={open} title={info.error || 'The vStream engine draws and sends your stream'}>
       <span className={`dot ${up ? 'ok' : info.state === 'down' ? 'bad' : 'warm pulse'}`} />{label}
     </button>
   );

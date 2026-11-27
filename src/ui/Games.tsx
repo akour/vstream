@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RARITY } from '../cards';
 import { gameApi, serverNow, useBoss, useCards, useFirst, useTrivia, type TriviaSettings, type TriviaState } from '../games';
+import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, getState, useStore } from '../store';
 import type { Layer, Scene } from '../types';
 import { Field, Icon, Seg, Switch, toast, useLocal, useNow, type IconName } from './kit';
@@ -52,7 +53,7 @@ export async function startGame(id: GameId) {
     const other = project.scenes.find((sc) => sc.id !== scene.id && sc.layers.some(showsGame(id)));
     if (hidden) actions.updateLayer(hidden.id, { visible: true });
     else if (other) { actions.putOnAir(other.id); toast(`Switched to “${other.name}”`); scene = other; }
-    else { addSource(id, scene.id); toast(`Added ${gameDef(id).name} to “${scene.name}”`); }
+    else { addSource(id, scene.id, { select: false }); toast(`Added ${gameDef(id).name} to “${scene.name}”`); }
   }
   if (id !== 'cards') {
     const rivals = GAMES.filter((g) => g.id !== id && g.id !== 'cards').map((g) => g.id as SourceKey);
@@ -82,7 +83,7 @@ function OnAirWarning({ id }: { id: GameId }) {
       <div><strong>{name} isn't showing in “{plan.live.name}”.</strong> Viewers can still play, but they can't see it.{' '}
         {plan.hidden ? <button className="link" onClick={() => { const l = plan.live.layers.find((x) => layerKey(x) === (id as SourceKey)); if (l) actions.updateLayer(l.id, { visible: true }); }}>Show its layer</button>
           : plan.other ? <button className="link" onClick={() => actions.putOnAir(plan.other!.id)}>Switch to “{plan.other.name}”</button>
-          : <button className="link" onClick={() => { addSource(id, plan.live.id); toast(`Added ${name} to “${plan.live.name}”`); }}>Add it to this scene</button>}
+          : <button className="link" onClick={() => { addSource(id, plan.live.id, { select: false }); toast(`Added ${name} to “${plan.live.name}”`); }}>Add it to this scene</button>}
       </div>
     </div>
   );
@@ -335,7 +336,7 @@ function BossPanel() {
         <div className="q-card boss-card">
           <div className="boss-row"><span className="boss-emoji" aria-hidden="true">{b.boss.emoji}</span>
             <div><strong>{b.boss.name}</strong><span className="muted small">{b.hp.toLocaleString()} / {b.maxHp.toLocaleString()} HP · weak spot <b>{b.weak}</b></span></div></div>
-          <div className="hp-bar" aria-label={`${pct}% health left`}><i style={{ width: `${pct}%`, background: pct > 66 ? 'var(--ok, #22c55e)' : pct > 33 ? '#f59e0b' : 'var(--live, #ef4444)' }} /></div>
+          <div className="hp-bar" aria-label={`${pct}% health left`}><i style={{ width: `${pct}%`, background: pct > 66 ? 'var(--next)' : pct > 33 ? 'var(--warn)' : 'var(--tally)' }} /></div>
           <p className="muted small">
             {fighting ? `${b.phase === 'overtime' ? 'Time! Late hits still count' : `${left}s left`} · ${b.fighters} fighting` : b.result ? `${b.result.fighters} fought · ${b.result.won ? `last hit: ${b.result.lastHit?.name}` : 'it escaped'}` : 'Get ready…'}
             {b.top[0] && fighting ? ` · top: ${b.top[0].name} (${b.top[0].dmg})` : ''}
@@ -407,12 +408,23 @@ function NowPlaying({ id, onOpen }: { id: GameId; onOpen: () => void }) {
   );
 }
 
-/** Rehearse without an audience: simulated chatters play whatever runs. */
-function TestViewers() {
+/**
+ * Test viewers: simulated chatters for rehearsing. Offered when nobody real is watching
+ * (not streaming, or a test recording); while live for real they'd mix into real leaderboards,
+ * so the switch only shows then if they're still on (to turn them off).
+ */
+export function useTestViewers() {
   const t = useTrivia();
+  const out = useOutputStatus();
   const n = t?.testPlayers ?? 0;
+  const realLive = BUSY_STATES.includes(out.state) && out.destination !== 'file';
   const set = (count: number) => gameApi('games/test-players', 'PUT', { count }).then(() => toast(count ? `${count} test viewers are playing` : 'Test viewers left')).catch((e) => toast(e.message, 'bad'));
-  return <div className="opt-row"><span>Test viewers<span className="muted small"> · rehearse any game without an audience</span></span><Switch on={n > 0} onChange={(on) => set(on ? 8 : 0)} label="Test viewers" /></div>;
+  return { on: n > 0, show: !realLive || n > 0, set };
+}
+function TestViewers() {
+  const tv = useTestViewers();
+  if (!tv.show) return null;
+  return <div className="opt-row"><span>Test viewers<span className="muted small"> · rehearse any game without an audience</span></span><Switch on={tv.on} onChange={(on) => tv.set(on ? 8 : 0)} label="Test viewers" /></div>;
 }
 
 /** The Games tab: running games on top, then every game. Tap one to run and set it up. */
@@ -449,7 +461,7 @@ export function GamesPanel() {
           <li key={g.id}>
             <button className="game-item" onClick={() => setOpen(g.id)}>
               <span className={`game-ico${on[g.id] ? ' on' : ''}`}><Icon n={g.icon} s={18} /></span>
-              <span className="gi-text"><strong>{g.name}</strong><span className="muted small">{g.blurb} · {g.how}</span></span>
+              <span className="gi-text"><strong>{g.name}</strong><span className="muted small">{g.blurb}</span><span className="gi-how">{g.how}</span></span>
               {on[g.id] ? <span className="chip cue xs"><span className="dot pulse" />On</span> : <Icon n="chevron" s={16} />}
             </button>
           </li>

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { useChatLog } from '../games';
+import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, previewDiffers, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
 import { Insights } from './Insights';
-import { FitStage, Icon, Switch, Thumb, openSheet, useLocal, type IconName } from './kit';
+import { FitStage, Icon, Switch, Thumb, openSheet, toast, useLocal, type IconName } from './kit';
 import { LayersPanel, PropsPanel } from './Layers';
 import { GamesPanel } from './Games';
-import { LivePanel } from './Live';
+import { LivePanel, useUnreadChat } from './Live';
 import { TransitionPicker } from './Scenes';
 import { EditStage, ProgramStage, StatsStrip, StreamAlerts, useSafeZones } from './Stage';
 import { EngineChip, LiveControl } from './TopBar';
@@ -24,7 +24,8 @@ export function MobileStudio() {
   const studio = useStore((s) => s.project.studioMode);
   const transitioning = useStore((s) => !!s.transition);
   const pending = useStore((s) => previewDiffers(s.project));
-  const log = useChatLog();
+  const unread = useUnreadChat(tab === 'chat');
+  const streaming = BUSY_STATES.includes(useOutputStatus().state);
   const [safe, setSafe] = useSafeZones();
   const modeFor = (t: Tab) => TABS.find((x) => x[0] === t)![3];
   const setTab = (t: Tab) => { setTabRaw(t); if (modeFor(t) !== mode) actions.setMode(modeFor(t)); };
@@ -36,7 +37,7 @@ export function MobileStudio() {
   if (tab === 'scenes') {
     panel = (
       <div className="m-sec">
-        <StatsStrip compact />
+        {streaming && <StatsStrip compact />}
         <div className="sub-head">
           <span className="label">{studio ? 'Scenes · tap to load into Preview' : 'Scenes · tap to put on air'}</span>
           <label className="studio-toggle small"><Switch on={studio} onChange={actions.setStudioMode} label="Studio mode" />Studio mode</label>
@@ -51,6 +52,9 @@ export function MobileStudio() {
               </button>
             );
           })}
+          <button className="m-scene m-scene-add" onClick={() => { const sc = actions.addScene(); toast(`Added ${sc.name}`); }} aria-label="New scene">
+            <span className="m-add-ico"><Icon n="plus" s={22} /></span><span>New scene</span>
+          </button>
         </div>
         <div className="m-take">
           <TransitionPicker />
@@ -102,7 +106,7 @@ export function MobileStudio() {
         {TABS.map(([id, label, icon]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
             <Icon n={icon} s={21} />{label}
-            {id === 'chat' && tab !== 'chat' && log.length > 0 && <span className="badge">{log.length > 99 ? '99+' : log.length}</span>}
+            {id === 'chat' && unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
           </button>
         ))}
       </nav>
