@@ -134,7 +134,7 @@ export function StreamAlerts() {
   const yt = useYoutube();
   const items: { tone: 'warn' | 'bad'; text: string }[] = [];
   if (st.rejoining) items.push({ tone: 'warn', text: 'Reconnecting this window to the running stream…' });
-  if (st.state === 'reconnecting') items.push({ tone: 'warn', text: `The connection to ${st.destination === 'youtube' ? 'YouTube' : st.destination === 'tiktok' ? 'TikTok' : 'the destination'} dropped. Reconnecting by itself${st.restarts ? ` (attempt ${st.restarts})` : ''}; the broadcast stays up.` });
+  if (st.state === 'reconnecting') items.push({ tone: 'warn', text: `The connection to ${st.destination === 'youtube' ? 'YouTube' : st.destination === 'tiktok' ? 'TikTok' : st.destination === 'facebook' ? 'Facebook' : 'the destination'} dropped. Reconnecting by itself${st.restarts ? ` (attempt ${st.restarts})` : ''}; the broadcast stays up.` });
   if (st.holding && !st.rejoining && st.state === 'live') items.push({ tone: 'bad', text: "Viewers see a frozen picture: the studio's video isn't reaching the output." });
   if (st.stats && st.stats.speed < 0.95 && BUSY_STATES.includes(st.state)) items.push({ tone: 'warn', text: 'The encoder is falling behind (speed under 1×). Try a hardware encoder or a lower bitrate in Settings.' });
   if (st.error && st.state !== 'idle') items.push({ tone: 'bad', text: st.error });

@@ -11,6 +11,12 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.21.0 — Facebook (2026-11-27)
+
+- Go live → Where to → **Facebook**: paste the stream key from Facebook Live Producer → Streaming software. The server (`rtmps://live-api-s.facebook.com:443/rtmp`) is filled in.
+- The key stays in vStream's backend, like the YouTube and TikTok keys.
+- Facebook chat isn't read yet (it needs a Meta app approved by Facebook).
+
 ## 0.20.0 — Host bot and livelier test viewers (2026-11-25)
 
 - **Host bot** (Chat tab → *Host bot*): one clearly named helper, every line marked 🤖, never a fake

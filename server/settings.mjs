@@ -2,7 +2,7 @@ import { readJson, writeJson } from './storage.mjs';
 
 const FILE = 'settings.json';
 const DEFAULTS = {
-  destination: 'file', // 'file' = local test recording, 'youtube' = signed-in YouTube, 'tiktok' = TikTok server + key, 'rtmp' = custom server + key
+  destination: 'file', // 'file' = local test recording, 'youtube' = signed-in YouTube, 'tiktok' = TikTok server + key, 'facebook' = Facebook Live key, 'rtmp' = custom server + key
   youtubeTitle: 'vStream live',
   youtubePrivacy: 'public',
   rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
@@ -10,6 +10,9 @@ const DEFAULTS = {
   // TikTok LIVE Studio gives a server URL + stream key (often new for every LIVE).
   tiktokUrl: '',
   tiktokKey: '',
+  // Facebook Live Producer → "Streaming software": the server is always the same; the key can be kept (persistent key).
+  facebookUrl: 'rtmps://live-api-s.facebook.com:443/rtmp',
+  facebookKey: '',
   encoder: 'h264_vaapi', // libx264 | h264_nvenc | h264_vaapi (GPU; keeps 1080x1920 real-time on laptops)
   videoBitrateKbps: 6000,
   // Height the browser encodes at (width = 9/16 of it). Chrome on Linux has only a
@@ -27,12 +30,16 @@ export async function loadSettings() {
 
 /** What the browser may see: never the stream key itself. */
 export function publicSettings(s) {
-  const { streamKey, tiktokKey, ...rest } = s;
-  return { ...rest, hasStreamKey: Boolean(streamKey), hasTiktokKey: Boolean(tiktokKey) };
+  const { streamKey, tiktokKey, facebookKey, ...rest } = s;
+  return { ...rest, hasStreamKey: Boolean(streamKey), hasTiktokKey: Boolean(tiktokKey), hasFacebookKey: Boolean(facebookKey) };
 }
 
-/** RTMP address + key for 'tiktok' / 'rtmp'. Server-side only. */
+/** RTMP address + key for 'tiktok' / 'facebook' / 'rtmp'. Server-side only. */
 export function rtmpTarget(s, destination) {
+  if (destination === 'facebook') {
+    if (!s.facebookUrl || !s.facebookKey) throw new Error('Paste your Facebook stream key (Live Producer → Streaming software) in Go live first.');
+    return { target: `${s.facebookUrl}/${s.facebookKey}`, redact: s.facebookKey };
+  }
   if (destination === 'tiktok') {
     if (!s.tiktokUrl || !s.tiktokKey) throw new Error('Paste the TikTok server URL and stream key (from TikTok LIVE Studio) in Go live first.');
     return { target: `${s.tiktokUrl}/${s.tiktokKey}`, redact: s.tiktokKey };
@@ -45,7 +52,7 @@ export async function updateSettings(patch) {
   const current = await loadSettings();
   const next = { ...current };
   if (patch.destination !== undefined) {
-    if (!['file', 'youtube', 'tiktok', 'rtmp'].includes(patch.destination)) throw new Error('Unknown destination.');
+    if (!['file', 'youtube', 'tiktok', 'facebook', 'rtmp'].includes(patch.destination)) throw new Error('Unknown destination.');
     next.destination = patch.destination;
   }
   if (patch.rtmpUrl !== undefined) {
@@ -68,6 +75,16 @@ export async function updateSettings(patch) {
     const key = patch.tiktokKey.trim();
     if (/\s/.test(key) || key.length > 300) throw new Error('That TikTok stream key does not look right.');
     next.tiktokKey = key;
+  }
+  if (patch.facebookUrl !== undefined) {
+    const url = String(patch.facebookUrl).trim().replace(/\/+$/, '') || DEFAULTS.facebookUrl;
+    if (!/^rtmps?:\/\/[^\s/]+(\/[^\s]*)?$/i.test(url)) throw new Error('Facebook server URL must start with rtmps:// or rtmp://');
+    next.facebookUrl = url;
+  }
+  if (typeof patch.facebookKey === 'string' && patch.facebookKey.trim()) {
+    const key = patch.facebookKey.trim();
+    if (/\s/.test(key) || key.length > 300) throw new Error('That Facebook stream key does not look right.');
+    next.facebookKey = key;
   }
   if (patch.youtubeTitle !== undefined) {
     const t = String(patch.youtubeTitle).trim();

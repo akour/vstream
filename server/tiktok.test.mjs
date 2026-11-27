@@ -81,5 +81,7 @@ test('chat flows to the hub; offline waits; stop disconnects', async () => {
 test('TikTok stream target needs both server and key', () => {
   assert.throws(() => rtmpTarget({ tiktokUrl: 'rtmp://x/game', tiktokKey: '' }, 'tiktok'), /TikTok/);
   assert.deepEqual(rtmpTarget({ tiktokUrl: 'rtmp://x/game', tiktokKey: 'k1' }, 'tiktok'), { target: 'rtmp://x/game/k1', redact: 'k1' });
+  assert.throws(() => rtmpTarget({ facebookUrl: 'rtmps://live-api-s.facebook.com:443/rtmp', facebookKey: '' }, 'facebook'), /Facebook/);
+  assert.deepEqual(rtmpTarget({ facebookUrl: 'rtmps://live-api-s.facebook.com:443/rtmp', facebookKey: 'FB-1-0-Ab' }, 'facebook'), { target: 'rtmps://live-api-s.facebook.com:443/rtmp/FB-1-0-Ab', redact: 'FB-1-0-Ab' });
   assert.deepEqual(rtmpTarget({ rtmpUrl: 'rtmp://y/live', streamKey: 'k2' }, 'rtmp'), { target: 'rtmp://y/live/k2', redact: 'k2' });
 });
