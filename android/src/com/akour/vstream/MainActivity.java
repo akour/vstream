@@ -143,6 +143,7 @@ public class MainActivity extends Activity {
         void hand(Uri u) {
           if (done) return;
           done = true;
+          android.util.Log.i("vstream", "new window: " + u + " studio=" + isStudio(u));
           if (isStudio(u) && u.getPath() != null && u.getPath().endsWith("/api/youtube/connect")) youtubeSignIn(u);
           else openOutside(u);
           catcher.post(catcher::destroy);
@@ -208,6 +209,7 @@ public class MainActivity extends Activity {
         c.setReadTimeout(10000);
         String google = c.getHeaderField("Location");
         c.disconnect();
+        android.util.Log.i("vstream", "sign-in: studio answered " + c.getResponseCode() + " → " + google);
         if (google == null) { openOutside(connect); return; } // the studio shows its own message
         Uri g = Uri.parse(google);
         Uri back = Uri.parse(g.getQueryParameter("redirect_uri") == null ? "" : g.getQueryParameter("redirect_uri"));
@@ -223,13 +225,13 @@ public class MainActivity extends Activity {
               String path = line == null ? "" : line.split(" ").length > 1 ? line.split(" ")[1] : "";
               java.io.OutputStream out = s.getOutputStream();
               if (!path.startsWith(back.getPath())) { reply(out, 404, "Not here."); continue; }
+              // Send the browser on to the studio with Google's reply. (The app can't make that request itself:
+              // it's in the background now, and Android cuts background apps off the network.)
               String query = path.contains("?") ? path.substring(path.indexOf('?') + 1) : "";
-              java.net.HttpURLConnection f = (java.net.HttpURLConnection) new java.net.URL(address + "oauth/youtube/callback?" + query).openConnection();
-              f.setConnectTimeout(15000);
-              f.setReadTimeout(30000);
-              boolean ok = f.getResponseCode() < 400;
-              f.disconnect();
-              reply(out, 200, ok ? "YouTube is connected." : "YouTube sign-in didn't work. Go back to vStream and try again.");
+              String to = address + "oauth/youtube/callback?" + query;
+              out.write(("HTTP/1.1 302 Found\r\nLocation: " + to + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+              out.flush();
+              android.util.Log.i("vstream", "sign-in: sent the browser on to the studio");
               break;
             }
           }
@@ -237,6 +239,7 @@ public class MainActivity extends Activity {
           server.close();
         }
       } catch (Exception e) {
+        android.util.Log.e("vstream", "sign-in helper failed: " + e);
         runOnUiThread(() -> openOutside(connect));
       }
     }).start();

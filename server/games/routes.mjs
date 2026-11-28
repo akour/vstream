@@ -250,7 +250,8 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   app.get('/oauth/youtube/callback', async (req, res) => {
     try {
       await youtube.finishAuth(req.query);
-      res.send(page('YouTube connected', `Signed in as ${youtube.status().channelTitle || 'your channel'}. You can close this tab and return to vStream.`));
+      const phone = /Android/i.test(req.get('user-agent') || ''); // signed in from the vStream app: a way back to it
+      res.send(page('YouTube connected', `Signed in as ${youtube.status().channelTitle || 'your channel'}. You can close this tab and return to vStream.`, phone));
     } catch (e) {
       res.status(400).send(page('YouTube sign-in failed', e.message));
     }
@@ -283,7 +284,8 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
 }
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function page(title, message) {
+function page(title, message, backToApp = false) {
+  const back = backToApp ? `<p><a href="intent://open#Intent;scheme=vstream;package=com.akour.vstream;end" style="display:inline-block;margin-top:8px;padding:14px 22px;border-radius:12px;background:#FFB01F;color:#1C1300;font-weight:700;text-decoration:none">Back to vStream</a></p>` : '';
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title>
-<main style="font:16px system-ui;max-width:34rem;margin:15vh auto;padding:1rem"><h1>${esc(title)}</h1><p>${esc(message)}</p></main>`;
+<main style="font:16px system-ui;max-width:34rem;margin:15vh auto;padding:1rem"><h1>${esc(title)}</h1><p>${esc(message)}</p>${back}</main>`;
 }
