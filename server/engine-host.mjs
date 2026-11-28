@@ -69,7 +69,8 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
           '--disable-accelerated-video-decode',
           '--autoplay-policy=no-user-gesture-required',
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-          '--disable-features=IntensiveWakeUpThrottling',
+          // Phone cameras (WebRTC, no STUN): real local addresses, not mDNS names a phone may not resolve.
+          '--disable-features=IntensiveWakeUpThrottling,WebRtcHideLocalIpsWithMdns',
           ...EXTRA_ARGS,
         ],
       });
@@ -119,10 +120,32 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     if (wanted) restartTimer = setTimeout(() => void launch(), RESTART_MS);
   }
 
+  // Studio windows are devices (a phone, the laptop): their names, for picking a phone camera,
+  // and whose microphone is the stream's.
+  const deviceOf = new Map(); // control ws → { dev, name }
+  const names = new Map(); // dev → name (kept after it disconnects, so its layers still say whose camera)
+  function devicesMsg() {
+    const online = new Set([...deviceOf.values()].map((d) => d.dev));
+    return { type: 'devices', list: [...names].map(([dev, name]) => ({ dev, name, online: online.has(dev) })) };
+  }
+  function broadcastDevices() {
+    const m = devicesMsg();
+    for (const c of controls) sendJson(c, m);
+    if (engineWs) sendJson(engineWs, m);
+  }
+  const micOwnerMsg = () => ({ type: 'micOwner', dev: (micOwner && deviceOf.get(micOwner)?.dev) || '' });
+  function setMicOwner(ws) {
+    if (micOwner === ws) return;
+    micOwner = ws;
+    const m = micOwnerMsg();
+    for (const c of controls) sendJson(c, m);
+  }
+
   function attachEngine(ws) {
     engineWs?.close();
     engineWs = ws;
     sendWatchers();
+    sendJson(ws, devicesMsg());
     ws.on('message', (data, isBinary) => {
       if (isBinary) {
         const buf = data;
@@ -157,8 +180,22 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     if (lastStatus) sendJson(ws, lastStatus);
     if (lastSources) sendJson(ws, lastSources);
     if (lastProgram) ws.send(lastProgram, { binary: true });
+    sendJson(ws, devicesMsg());
+    sendJson(ws, micOwnerMsg());
     sendWatchers();
     ws.on('message', (data, isBinary) => {
+      if (!isBinary) {
+        const t = String(data);
+        if (t.startsWith('{"type":"hello"')) {
+          try {
+            const m = JSON.parse(t);
+            const dev = String(m.dev || '').slice(0, 40), name = String(m.name || 'Device').slice(0, 60);
+            if (dev) { deviceOf.set(ws, { dev, name }); names.set(dev, name); broadcastDevices(); }
+          } catch { /* ignore */ }
+          return;
+        }
+        if (t.startsWith('{"type":"mic"')) { micOwnerAt = Date.now(); setMicOwner(ws); return; } // "use this device's mic"
+      }
       if (!engineWs || engineWs.readyState !== 1) {
         if (!isBinary && /"type":"start"/.test(String(data))) {
           sendJson(ws, { type: 'status', status: { state: 'failed', error: 'The vStream engine is not running yet. Try again in a moment.' } });
@@ -168,7 +205,7 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
       if (isBinary) {
         const now = Date.now();
         if (micOwner && micOwner !== ws && controls.has(micOwner) && now - micOwnerAt < 2000) return; // someone else's mic is on
-        micOwner = ws;
+        setMicOwner(ws);
         micOwnerAt = now;
         if (engineWs.bufferedAmount < 1024 * 1024) engineWs.send(data, { binary: true }); // the mic
         return;
@@ -178,15 +215,16 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
         try { visible.set(ws, JSON.parse(text).visible !== false); } catch { /* ignore */ }
         return sendWatchers();
       }
-      if (!/^\{"type":"(state|start|stop|cmd)"/.test(text)) return;
-      if (text.startsWith('{"type":"start"')) { micOwner = ws; micOwnerAt = Date.now(); }
+      if (!/^\{"type":"(state|start|stop|cmd|rtc)"/.test(text)) return;
+      if (text.startsWith('{"type":"start"')) { setMicOwner(ws); micOwnerAt = Date.now(); }
       engineWs.send(text);
       if (text.startsWith('{"type":"stop"')) onStopRequested?.();
     });
     ws.on('close', () => {
       controls.delete(ws);
       visible.delete(ws);
-      if (micOwner === ws) micOwner = null;
+      if (micOwner === ws) setMicOwner(null);
+      if (deviceOf.delete(ws)) broadcastDevices();
       sendWatchers();
     });
     ws.on('error', () => {});

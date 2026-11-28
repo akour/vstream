@@ -1,3 +1,4 @@
+import { remoteCamStatuses, startRemoteCamReceiver } from './remoteCam';
 import { allChannelLevels, audioSettings, captureMonitorMix, pushRemoteMic, startAudio } from './audio';
 import './games'; // game state (cards, highlights) for drawing
 import { TAG_EDIT, TAG_MIC, TAG_MIC_OPUS, TAG_MONITOR, TAG_MONITOR_OPUS, TAG_PROGRAM, TAG_THUMB, connectControl, onControl, onControlBinary, onControlOpen, sendControl, sendControlBinary } from './control';
@@ -135,6 +136,7 @@ export async function runEngine() {
   await loadProject();
   startPluginSync();
   startMediaSync();
+  startRemoteCamReceiver(); // phone (and other devices') cameras over WebRTC
   await startAudio().catch((e) => console.error('[engine] audio', e));
 
   onControl((msg) => {
@@ -199,7 +201,7 @@ export async function runEngine() {
     sendControl({ type: 'levels', levels: allChannelLevels(), channels: Object.keys(allChannelLevels()) });
   }, 100);
   setInterval(() => {
-    sendControl({ type: 'sources', plugins: allPluginStatuses(), media: allMediaStatuses() });
+    sendControl({ type: 'sources', plugins: allPluginStatuses(), media: allMediaStatuses(), cams: remoteCamStatuses() });
     void syncMonitor();
   }, 1000);
 

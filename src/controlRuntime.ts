@@ -3,6 +3,7 @@ import { TAG_MONITOR, TAG_MONITOR_OPUS, connectControl, onControlBinary, onContr
 import { createOpusDecoder, type OpusDecoderHandle } from './opus';
 import { wireControlOutput } from './output';
 import { startRemote } from './remote';
+import { startRemoteCamSender } from './remoteCam';
 import { getState, subscribe } from './store';
 
 /**
@@ -13,6 +14,7 @@ import { getState, subscribe } from './store';
 export function runControl() {
   startRemote();
   wireControlOutput();
+  startRemoteCamSender(); // this device's camera, when a layer in the stream uses it
 
   let last: { project: unknown; transition: unknown; edit: string } | null = null;
   let timer: number | undefined;

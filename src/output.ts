@@ -1,3 +1,4 @@
+import { myDevice } from './remoteCam';
 import { useSyncExternalStore } from 'react';
 import { attachMic, audioRenders, captureStreamMix, detachMic, startAudio } from './audio';
 import { onControl, sendControl } from './control';
@@ -341,6 +342,11 @@ export function wireControlOutput() {
   if (controlWired) return;
   controlWired = true;
   onControl((msg) => {
+    if (msg.type === 'micOwner') {
+      // Someone else took the mic ("use this device's mic"): stop sending ours.
+      if (msg.dev && msg.dev !== myDevice && controlMic !== null) { setMicOwner(false); controlMic = null; void syncMic(); }
+      return;
+    }
     if (msg.type !== 'status') return;
     const was = engineState;
     const now: OutputStatus['state'] = msg.status.state;
@@ -350,6 +356,14 @@ export function wireControlOutput() {
     if (was && BUSY_STATES.includes(was) && !BUSY_STATES.includes(now)) { setMicOwner(false); controlMic = null; }
     void syncMic();
   });
+}
+
+/** Control mode, while streaming: make this device's microphone the stream's (the other device stops sending). */
+export async function takeMic(micDeviceId: string) {
+  controlMic = micDeviceId;
+  setMicOwner(true);
+  sendControl({ type: 'mic', take: true });
+  await syncMic();
 }
 
 async function controlStart(micDeviceId: string | null, quality: number, resume: boolean) {

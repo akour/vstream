@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
   private String lastError = "";
   private ValueCallback<Uri[]> filesCallback;
   private PermissionRequest pendingPermission;
+  private String[] pendingResources = new String[0];
 
   @Override
   protected void onCreate(Bundle saved) {
@@ -153,21 +154,26 @@ public class MainActivity extends Activity {
       return true;
     }
 
-    /** The studio asks for the mic (you started a stream from the phone): ask Android once, then let it through. */
+    /** The studio asks for the mic (a stream from the phone) or the camera (a layer shows this phone): ask Android once, then let it through. */
     @Override
     public void onPermissionRequest(PermissionRequest req) {
       runOnUiThread(() -> {
         if (!isStudio(req.getOrigin())) { req.deny(); return; }
         List<String> grant = new ArrayList<>();
-        for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) grant.add(r);
-        if (grant.isEmpty()) { req.deny(); return; }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-          req.grant(grant.toArray(new String[0]));
-        } else {
-          if (pendingPermission != null) pendingPermission.deny();
-          pendingPermission = req;
-          requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
+        List<String> ask = new ArrayList<>();
+        for (String r : req.getResources()) {
+          String perm = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) ? Manifest.permission.RECORD_AUDIO
+              : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) ? Manifest.permission.CAMERA : null;
+          if (perm == null) continue;
+          grant.add(r);
+          if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) ask.add(perm);
         }
+        if (grant.isEmpty()) { req.deny(); return; }
+        if (ask.isEmpty()) { req.grant(grant.toArray(new String[0])); return; }
+        if (pendingPermission != null) pendingPermission.deny();
+        pendingPermission = req;
+        pendingResources = grant.toArray(new String[0]);
+        requestPermissions(ask.toArray(new String[0]), REQ_MIC);
       });
     }
 
@@ -189,7 +195,9 @@ public class MainActivity extends Activity {
   @Override
   public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
     if (code != REQ_MIC || pendingPermission == null) return;
-    if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) pendingPermission.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+    boolean all = results.length > 0;
+    for (int r : results) all &= r == PackageManager.PERMISSION_GRANTED;
+    if (all) pendingPermission.grant(pendingResources);
     else pendingPermission.deny();
     pendingPermission = null;
   }

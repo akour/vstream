@@ -15,6 +15,7 @@ import { StudioCenter } from './ui/Stage';
 import { TopBar } from './ui/TopBar';
 import { loadSettings, micDeviceId } from './ui/settings';
 import { nativeApp, runBack } from './nativeApp';
+import { isSharingCamera, useRemoteCams } from './remoteCam';
 
 function useKeyboard() {
   const sheet = useSheet();
@@ -63,7 +64,9 @@ function useStreamLifecycle() {
 
   useEffect(() => { void loadSettings().then((s) => rejoinIfLive({ micDeviceId: micDeviceId(), quality: s?.quality ?? 1280 })); }, []);
   // In the Android app: keep the phone's screen on while a stream runs.
-  useEffect(() => { nativeApp()?.keepAwake(busy); }, [busy]);
+  useRemoteCams();
+  const filming = isSharingCamera();
+  useEffect(() => { nativeApp()?.keepAwake(busy || filming); }, [busy, filming]); // live, or this phone is the camera
   useEffect(() => {
     if (!busy || isControl()) return; // with the engine, closing this window is harmless
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };

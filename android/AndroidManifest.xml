@@ -6,6 +6,9 @@
   <!-- Only if you start a stream from the phone: its mic is then the stream's mic. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <!-- A camera layer set to this phone: its camera goes to the stream (Android asks once). -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
 
   <!-- Open the Tailscale app from the "can't reach the studio" page. -->
   <queries>

@@ -1,4 +1,6 @@
 import { cameraError, cameraVideo, image, screenVideo } from './media';
+import { DEV_PREFIX, remoteCameraText, remoteCameraVideo } from './remoteCam';
+import { isEngine } from './mode';
 import { mediaFrame, mediaStatus } from './mediaSources';
 import { pluginFrame, pluginStatus } from './plugins';
 import { drawCards } from './cards';
@@ -108,9 +110,11 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, placeholders: boolea
   ctx.globalAlpha *= l.opacity;
   switch (l.type) {
     case 'camera': {
-      const v = cameraVideo(l.deviceId);
+      // "dev:<id>": another device's camera (a phone) sent to the engine over WebRTC.
+      const remote = l.deviceId.startsWith(DEV_PREFIX) ? l.deviceId.slice(DEV_PREFIX.length) : null;
+      const v = remote ? (isEngine() ? remoteCameraVideo(remote, l.facing) : null) : cameraVideo(l.deviceId);
       if (v) { if (draw) drawFitted(ctx, v, l, l.fit, l.mirror); }
-      else if (placeholders) placeholder(ctx, l, cameraError(l.deviceId) ?? 'Starting camera…');
+      else if (placeholders) placeholder(ctx, l, remote ? (isEngine() ? remoteCameraText(remote) : 'Phone cameras need the vStream engine (Settings → Stream)') : cameraError(l.deviceId) ?? 'Starting camera…');
       break;
     }
     case 'screen': {

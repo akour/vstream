@@ -19,7 +19,9 @@ interface LayerBase {
 
 export interface CameraLayer extends LayerBase {
   type: 'camera';
-  deviceId: string; // '' = system default
+  deviceId: string; // '' = system default; 'dev:<id>' = another device's camera (a phone), through the engine
+  /** For a phone's camera: front ('user') or back ('environment'). */
+  facing?: 'user' | 'environment';
   fit: Fit;
   mirror: boolean;
 }

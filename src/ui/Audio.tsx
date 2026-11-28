@@ -1,11 +1,15 @@
 import { MIC_CHANNEL, audioSettings, audioState, hasChannel, startAudio, useAudioVersion } from '../audio';
 import { actions, findScene, useStore } from '../store';
+import { isControl } from '../mode';
+import { BUSY_STATES, takeMic, useOutputStatus } from '../output';
+import { deviceName, micOwner, myDevice, useRemoteCams } from '../remoteCam';
+import { micDeviceId } from './settings';
 import type { AudioLayer, MonitorMode } from '../types';
 import { Icon, Meter } from './kit';
 
-function Channel({ id, name, icon, volume, muted, onVolume, onMute, monitor, onMonitor, note }: {
+function Channel({ id, name, icon, volume, muted, onVolume, onMute, monitor, onMonitor, note, extra }: {
   id: string; name: string; icon: 'mic' | 'vol'; volume: number; muted: boolean; onVolume: (v: number) => void; onMute: () => void;
-  monitor?: MonitorMode; onMonitor?: (m: MonitorMode) => void; note?: string;
+  monitor?: MonitorMode; onMonitor?: (m: MonitorMode) => void; note?: string; extra?: React.ReactNode;
 }) {
   const muteIcon = icon === 'mic' ? (muted ? 'micOff' : 'mic') : muted ? 'volOff' : 'vol';
   return (
@@ -22,7 +26,23 @@ function Channel({ id, name, icon, volume, muted, onVolume, onMute, monitor, onM
           <option value="only">Only hear it</option>
         </select>
       )}
+      {extra && <span className="chan-extra">{extra}</span>}
     </div>
+  );
+}
+
+/** With the engine, while streaming: whose microphone is on (this phone, the laptop…), and taking it over. */
+function MicSource() {
+  useRemoteCams();
+  const busy = BUSY_STATES.includes(useOutputStatus().state);
+  if (!isControl() || !busy) return null;
+  const owner = micOwner();
+  if (owner === myDevice) return <span className="muted">From this device</span>;
+  return (
+    <>
+      {owner && <span className="muted">From {deviceName(owner)} · </span>}
+      <button className="link small" onClick={() => void takeMic(micDeviceId() ?? '')}>Use this device's mic</button>
+    </>
   );
 }
 
@@ -44,7 +64,8 @@ export function AudioStrip() {
       <div className="mixer-chans">
         <Channel id={MIC_CHANNEL} name="Microphone" icon="mic" volume={mic.volume} muted={mic.muted}
           onVolume={(volume) => actions.setMic({ volume })} onMute={() => actions.setMic({ muted: !mic.muted })}
-          note={hasChannel(MIC_CHANNEL) ? undefined : 'The microphone is picked up while you stream or record.'} />
+          note={hasChannel(MIC_CHANNEL) ? undefined : 'The microphone is picked up while you stream or record.'}
+          extra={<MicSource />} />
         {rows.map((l) => {
           const a = audioSettings(l);
           return (

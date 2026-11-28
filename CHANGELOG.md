@@ -11,6 +11,13 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.27.0 — Phone camera and mic (2026-11-28)
+
+- **Use your phone as a camera.** With the vStream engine (Deck mode), a Camera layer shows the camera of any device that runs the studio: the phone app, Chrome on the phone, or the laptop's webcam. Add → Camera adds this device's camera. In the layer, pick the device and the lens (front or back).
+- **How it works:** the device sends its camera straight to the engine over WebRTC, the way a video call does, on the home Wi-Fi or over Tailscale, with nothing in between. It switches on only while the layer is in the stream, and off a few seconds after. The phone keeps its screen on while it films.
+- **Use this device's mic.** While streaming, the mixer's Microphone shows which device the mic comes from, with a button to switch to this one. The other device stops sending its mic.
+- The Android app asks once for the camera (and the mic). Update it with `bash android/build.sh install`.
+
 ## 0.26.0 — Android app (2026-11-28)
 
 - **vStream for Android** (`android/`): the studio as a remote app of its own (the stream is still made on the Deck or the laptop). It has an app icon, runs full screen and remembers the studio address. The first launch asks for it, with your Deck filled in.

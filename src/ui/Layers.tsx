@@ -3,6 +3,8 @@ import { cameraError, isSharing, listDevices, retryCamera, startScreenShare, sto
 import { mediaStatus, reloadMedia, useMediaSourcesVersion } from '../mediaSources';
 import { loadCatalog, pluginStatus, reloadPlugin, usePluginsVersion, type PluginInfo } from '../plugins';
 import { actions, editingSceneId, findScene, useStore } from '../store';
+import { isControl } from '../mode';
+import { DEV_PREFIX, deviceName, knownDevices, myDevice, myDeviceName, remoteCamStatus, useRemoteCams } from '../remoteCam';
 import { CANVAS_H, CANVAS_W, type Fit, type Layer, type LayerPatch, type MediaLayer, type PluginLayer } from '../types';
 import { Field, Icon, Seg, Switch, toast, useLocal, useOutside, type IconName } from './kit';
 
@@ -11,7 +13,7 @@ export type SourceKey = 'media' | 'text' | 'camera' | 'screen' | 'image' | 'plug
 export const TYPE_ICON: Record<SourceKey, IconName> = { media: 'video', text: 'text', camera: 'camera', screen: 'screen', image: 'image', plugin: 'globe', trivia: 'trivia', cards: 'cards', first: 'first', boss: 'boss' };
 export const TYPE_LABEL: Record<SourceKey, string> = { media: 'Video link', text: 'Text', camera: 'Camera', screen: 'Screen share', image: 'Image', plugin: 'Web page', trivia: 'Trivia', cards: 'Fan Cards', first: 'Which Came First?', boss: 'Boss Raid' };
 const DESC: Record<SourceKey, string> = {
-  media: 'A Twitch, YouTube or Kick link, or a file', camera: 'A webcam on this computer', screen: 'A window or screen of this computer',
+  media: 'A Twitch, YouTube or Kick link, or a file', camera: 'This phone or computer\'s camera', screen: 'A window or screen of this computer',
   text: 'Titles, calls to action, labels', image: 'PNG, JPG, GIF, WebP or SVG', plugin: 'Widgets (ticker, alerts) or any web page',
   trivia: 'Chat answers A–D for points', first: 'Chat votes on which came first', boss: 'Chat fights a giant boss together', cards: 'A trading card for each chatter',
 };
@@ -29,6 +31,8 @@ export function addSource(key: SourceKey, sceneId?: string, opts?: { select?: bo
   if (key === 'trivia') {
     return actions.addLayer('plugin', { pluginId: 'trivia', name: 'Trivia', params: { accent: '#6d8bff', idle: 'teaser' }, w: 1000, h: 1180, x: Math.round((CANVAS_W - 1000) / 2), y: 320, transparent: true }, sceneId, opts);
   }
+  // With the engine, a new camera is this device's own (a phone, or the laptop's webcam), sent over the network.
+  if (key === 'camera' && isControl()) return actions.addLayer('camera', { deviceId: DEV_PREFIX + myDevice, facing: 'user', name: myDeviceName().startsWith('Phone') ? 'Phone camera' : 'Camera' }, sceneId, opts);
   return actions.addLayer(key, key === 'media' ? { name: 'Video link' } : key === 'plugin' ? { name: 'Web page' } : undefined, sceneId, opts);
 }
 export function layerKey(l: Layer): SourceKey {
@@ -298,6 +302,7 @@ function useDevices(kind: MediaDeviceKind, key: unknown) {
 
 function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void }) {
   const mediaVersion = useMediaVersion();
+  useRemoteCams();
   const cams = useDevices('videoinput', mediaVersion);
   const [busy, setBusy] = useState('');
   switch (layer.type) {
@@ -312,6 +317,31 @@ function TypeFields({ layer, set }: { layer: Layer; set: (p: LayerPatch) => void
         </>
       );
     case 'camera': {
+      // With the vStream engine, cameras come from the devices running the studio (this phone, the laptop…).
+      if (isControl()) {
+        const remote = layer.deviceId.startsWith(DEV_PREFIX) ? layer.deviceId.slice(DEV_PREFIX.length) : '';
+        const devs = knownDevices();
+        const st = remote ? remoteCamStatus(remote) : '';
+        const name = remote ? deviceName(remote) : '';
+        const line = !remote ? 'Pick the device whose camera to show.'
+          : st === 'live' ? `Live from ${name}.` : st === 'waiting' || !st ? `Waiting for ${name}: keep vStream open on it.`
+          : st === 'connecting' || st === 'new' || st === 'connected' ? `Connecting to ${name}…` : st === 'failed' ? `Couldn't connect to ${name}. Same Wi-Fi or Tailscale on both?` : st;
+        return (
+          <>
+            <Field label="Camera" hint="Its camera turns on only while this layer is in the stream. Keep vStream open on that device.">
+              <select value={layer.deviceId} onChange={(e) => set({ deviceId: e.target.value })} aria-label="Camera">
+                {!remote && <option value={layer.deviceId}>Choose a device…</option>}
+                {devs.map((d) => <option key={d.dev} value={DEV_PREFIX + d.dev}>{d.dev === myDevice ? `This device (${d.name})` : `${d.name}${d.online ? '' : ' · offline'}`}</option>)}
+                {remote && !devs.some((d) => d.dev === remote) && <option value={layer.deviceId}>A device that is offline</option>}
+              </select>
+            </Field>
+            {remote && <Field label="Lens"><Seg size="sm full" value={layer.facing ?? 'user'} label="Lens" onChange={(facing) => set({ facing })} options={[['user', 'Front (selfie)'], ['environment', 'Back']]} /></Field>}
+            <p className={st && !['live', 'waiting', 'connecting', 'new', 'connected'].includes(st) ? 'field-err' : 'field-h'}>{line}</p>
+            <Field label="Fit"><FitSeg value={layer.fit} onChange={(fit) => set({ fit })} /></Field>
+            <div className="opt-row"><span>Mirror</span><Switch on={layer.mirror} onChange={(mirror) => set({ mirror })} label="Mirror" /></div>
+          </>
+        );
+      }
       const err = cameraError(layer.deviceId);
       return (
         <>
