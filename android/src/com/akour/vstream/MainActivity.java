@@ -143,7 +143,8 @@ public class MainActivity extends Activity {
         void hand(Uri u) {
           if (done) return;
           done = true;
-          openOutside(u);
+          if (isStudio(u) && u.getPath() != null && u.getPath().endsWith("/api/youtube/connect")) youtubeSignIn(u);
+          else openOutside(u);
           catcher.post(catcher::destroy);
         }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { hand(r.getUrl()); return true; }
@@ -190,6 +191,67 @@ public class MainActivity extends Activity {
       }
       return true;
     }
+  }
+
+  /**
+   * Signing in to YouTube from the phone. Google sends the browser back to the studio's own
+   * loopback address (http://127.0.0.1:4410/…, a "Desktop app" sign-in), which on a phone is the
+   * phone itself, where nothing answers. So for the few minutes of the sign-in the app answers
+   * there: it passes Google's reply on to the studio, then offers the way back to the app.
+   */
+  private void youtubeSignIn(Uri connect) {
+    new Thread(() -> {
+      try {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(connect.toString()).openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(10000);
+        String google = c.getHeaderField("Location");
+        c.disconnect();
+        if (google == null) { openOutside(connect); return; } // the studio shows its own message
+        Uri g = Uri.parse(google);
+        Uri back = Uri.parse(g.getQueryParameter("redirect_uri") == null ? "" : g.getQueryParameter("redirect_uri"));
+        if (!"127.0.0.1".equals(back.getHost()) || back.getPort() <= 0) { openOutside(g); return; }
+        java.net.ServerSocket server = new java.net.ServerSocket(back.getPort(), 4, java.net.InetAddress.getByName("127.0.0.1"));
+        server.setSoTimeout(5 * 60 * 1000); // give up after five minutes
+        runOnUiThread(() -> openOutside(g));
+        try {
+          while (true) {
+            try (java.net.Socket s = server.accept()) {
+              java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
+              String line = in.readLine(); // GET /oauth/youtube/callback?code=…&state=… HTTP/1.1
+              String path = line == null ? "" : line.split(" ").length > 1 ? line.split(" ")[1] : "";
+              java.io.OutputStream out = s.getOutputStream();
+              if (!path.startsWith(back.getPath())) { reply(out, 404, "Not here."); continue; }
+              String query = path.contains("?") ? path.substring(path.indexOf('?') + 1) : "";
+              java.net.HttpURLConnection f = (java.net.HttpURLConnection) new java.net.URL(address + "oauth/youtube/callback?" + query).openConnection();
+              f.setConnectTimeout(15000);
+              f.setReadTimeout(30000);
+              boolean ok = f.getResponseCode() < 400;
+              f.disconnect();
+              reply(out, 200, ok ? "YouTube is connected." : "YouTube sign-in didn't work. Go back to vStream and try again.");
+              break;
+            }
+          }
+        } finally {
+          server.close();
+        }
+      } catch (Exception e) {
+        runOnUiThread(() -> openOutside(connect));
+      }
+    }).start();
+  }
+
+  private static void reply(java.io.OutputStream out, int status, String message) throws java.io.IOException {
+    String html = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>vStream</title>"
+        + "<body style='margin:0;background:#0B0C0F;color:#F1F1EE;font:18px/1.5 system-ui;display:grid;place-items:center;min-height:100vh;text-align:center'>"
+        + "<main style='padding:24px'><p>" + message + "</p>"
+        + "<a href='intent://open#Intent;scheme=vstream;package=com.akour.vstream;end' style='display:inline-block;margin-top:12px;padding:14px 22px;border-radius:12px;background:#FFB01F;color:#1C1300;font-weight:700;text-decoration:none'>Back to vStream</a></main>"
+        + "<script>setTimeout(function(){location.href='intent://open#Intent;scheme=vstream;package=com.akour.vstream;end'},600)</script></body>";
+    byte[] body = html.getBytes("UTF-8");
+    out.write(("HTTP/1.1 " + status + " OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+    out.write(body);
+    out.flush();
   }
 
   @Override

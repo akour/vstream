@@ -11,6 +11,10 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.27.2 — YouTube sign-in from the phone (2026-11-28)
+
+- **Fixed:** signing in to YouTube (or switching channels) from the Android app ended on "This site can't be reached". Google sends the browser back to the studio's loopback address (`http://127.0.0.1:4410`), which on a phone is the phone itself. During the sign-in the app now answers there itself: it passes Google's reply on to the studio, then the **Back to vStream** button returns to the app. Android app only; update it with `bash android/build.sh install`.
+
 ## 0.27.1 — Phone camera connects (2026-11-28)
 
 - **Fixed:** a phone camera stayed on "Connecting" on the Steam Deck. The engine offered the phone only its home-network address, and the Deck's firewall blocked that incoming connection. Chrome offers all its addresses (Tailscale's too, which the firewall lets through) only to a page allowed to use a camera or mic. The engine now has that permission. It never opens a device itself.
