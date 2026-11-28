@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+<title>vStream</title>
+<style>
+  /* The app's own two screens: the studio address (first launch, or "Change") and "can't reach the studio". */
+  :root { --bg: #0B0C0F; --panel: #101216; --raised: #171A1F; --line: #22252B; --text: #F1F1EE; --text-2: #A7ACB4; --cue: #FFB01F; --tally: #FF3B30; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 440px; margin: 0 auto; padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 18px; }
+  .mark { width: 26px; height: 44px; border: 4px solid var(--text); border-radius: 8px; position: relative; }
+  .mark::after { content: ''; position: absolute; left: 50%; top: 5px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--tally); }
+  h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 900; letter-spacing: -.01em; text-transform: uppercase; font-stretch: condensed; }
+  p { margin: 0; color: var(--text-2); }
+  label { font-size: 13px; font-weight: 600; color: var(--text-2); display: flex; flex-direction: column; gap: 8px; }
+  input { height: 50px; border-radius: 12px; border: 1px solid var(--line); background: #08090B; color: var(--text); padding: 0 14px; font: inherit; outline: none; }
+  input:focus { border-color: var(--cue); }
+  button { height: 52px; border-radius: 13px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: 700 16px/1 system-ui, sans-serif; }
+  button.primary { background: var(--cue); color: #1C1300; border-color: transparent; }
+  .err { color: #ff8a80; font-size: 14px; min-height: 1em; }
+  .tip { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 14px; color: var(--text-2); }
+  .tip b { color: var(--text); }
+  .addr { font: 600 14px/1.4 ui-monospace, monospace; color: var(--text); word-break: break-all; }
+  .row { display: flex; flex-direction: column; gap: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="setup" hidden>
+  <span class="mark"></span>
+  <h1>Connect to your studio</h1>
+  <p>This app is a remote for vStream: the stream is made on your Steam Deck (or laptop). Enter its address.</p>
+  <form id="form" class="row">
+    <label>Studio address<input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://steamdeck.example.ts.net" /></label>
+    <span class="err" id="err"></span>
+    <button class="primary" type="submit">Connect</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+  </form>
+  <div class="tip">Away from home (or for your Deck): connect <b>Tailscale</b> on this phone first. At home, the laptop's address works too, like <span class="addr">http://192.168.1.20:4410</span>.</div>
+</main>
+
+<main id="offline" hidden>
+  <span class="mark"></span>
+  <h1>Can't reach the studio</h1>
+  <p class="addr" id="where"></p>
+  <p id="why"></p>
+  <div class="tip">Is <b>Tailscale</b> connected on this phone? And is the Deck (or laptop) switched on, with vStream running?</div>
+  <div class="row">
+    <button class="primary" id="retry">Try again</button>
+    <button id="tailscale">Open Tailscale</button>
+    <button id="change">Change the address</button>
+  </div>
+</main>
+<script>
+  const app = window.vstreamApp;
+  const $ = (id) => document.getElementById(id);
+  function show() {
+    const mode = location.hash === '#offline' ? 'offline' : 'setup';
+    $('setup').hidden = mode !== 'setup';
+    $('offline').hidden = mode !== 'offline';
+    if (mode === 'setup') {
+      const current = app ? app.address() : '';
+      $('addr').value = current || (app ? app.defaultAddress() : '');
+      $('cancel').hidden = !current;
+    } else {
+      $('where').textContent = app ? app.address() : '';
+      const e = app ? app.lastError() : '';
+      $('why').textContent = e ? `(${e})` : '';
+    }
+  }
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    $('err').textContent = app ? app.connect($('addr').value) : 'Open this page in the vStream app.';
+  };
+  $('cancel').onclick = () => app && app.retry();
+  $('retry').onclick = () => app && app.retry();
+  $('change').onclick = () => { location.hash = '#setup'; };
+  $('tailscale').onclick = () => { if (!app || !app.openTailscale()) $('why').textContent = 'The Tailscale app is not installed on this phone.'; };
+  window.addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>

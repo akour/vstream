@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The vStream mark (a vertical screen with the live dot), inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:strokeColor="@color/mark" android:strokeWidth="4.2" android:fillColor="#00000000"
+      android:pathData="M47,31 L61,31 A6,6 0 0 1 67,37 L67,71 A6,6 0 0 1 61,77 L47,77 A6,6 0 0 1 41,71 L41,37 A6,6 0 0 1 47,31 Z" />
+  <path android:fillColor="@color/live" android:pathData="M54,36.2 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+</vector>

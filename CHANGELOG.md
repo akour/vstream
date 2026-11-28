@@ -11,6 +11,20 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.26.0 — Android app (2026-11-28)
+
+- **vStream for Android** (`android/`): the studio as a remote app of its own (the stream is still made on the Deck or the laptop). It has an app icon, runs full screen and remembers the studio address. The first launch asks for it, with your Deck filled in.
+- **Built for a phone:**
+  - the screen stays on while a stream runs
+  - Back closes sheets and goes back to Scenes
+  - the keyboard pushes the page up, so the chat box sits right on it
+  - links to other sites (YouTube Studio, sign-in pages) open in the browser
+  - uploads use the phone's file picker
+  - starting a stream from the phone asks once for its mic
+- **Can't reach the studio?** A clear screen offers Try again, Open Tailscale and Change the address.
+- Settings → Look → **This app**: shows the studio address and lets you change it.
+- **Built with the SDK's own tools:** `bash android/build.sh install` builds the 25 KB APK and installs it over USB. No Gradle. The signing key stays outside the repo (`~/.config/vstream/android.jks`).
+
 ## 0.25.0 — Phone (2026-11-28)
 
 Tested on a real phone (Galaxy A26, Chrome) over USB, and fixed what came up.

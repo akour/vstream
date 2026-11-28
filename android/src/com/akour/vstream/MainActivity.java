@@ -1,0 +1,260 @@
+package com.akour.vstream;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Message;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * vStream remote: the studio (served by vStream on the Steam Deck or the laptop) in an
+ * app of its own. Full screen, the screen stays on while a stream runs, Back closes
+ * sheets and goes back to Scenes, the phone's mic works when you start a stream from it,
+ * and file pickers work for uploads. Links to other sites (YouTube Studio, sign-in pages)
+ * open in the browser. The studio address is saved; the first launch asks for it.
+ */
+public class MainActivity extends Activity {
+  static final String PREFS = "vstream";
+  static final String KEY_ADDRESS = "studio";
+  /** Your Steam Deck over Tailscale: offered on the first launch. */
+  static final String DEFAULT_ADDRESS = "https://steamdeck.taila59dda.ts.net/";
+  static final String PAGE = "file:///android_asset/app.html";
+  static final int REQ_FILES = 41, REQ_MIC = 42;
+
+  private WebView web;
+  private SharedPreferences prefs;
+  private String address; // the studio's origin, with a trailing slash
+  private String lastError = "";
+  private ValueCallback<Uri[]> filesCallback;
+  private PermissionRequest pendingPermission;
+
+  @Override
+  protected void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+    address = prefs.getString(KEY_ADDRESS, null);
+
+    // Edge to edge: the studio's own dark background runs under the bars; the padding keeps
+    // it clear of the status bar, the gesture bar, the camera cutout and the keyboard.
+    getWindow().setDecorFitsSystemWindows(false);
+    FrameLayout root = new FrameLayout(this);
+    root.setBackgroundColor(0xFF0B0C0F);
+    root.setOnApplyWindowInsetsListener((v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+      v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+      return WindowInsets.CONSUMED;
+    });
+
+    web = new WebView(this);
+    web.setBackgroundColor(0xFF0B0C0F);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setSupportMultipleWindows(true); // window.open → the browser (see onCreateWindow)
+    s.setAllowFileAccess(false);
+    s.setUserAgentString(s.getUserAgentString() + " vStreamApp/" + BuildInfo.VERSION);
+    web.addJavascriptInterface(new Bridge(), "vstreamApp");
+    web.setWebViewClient(new Client());
+    web.setWebChromeClient(new Chrome());
+    root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    setContentView(root);
+
+    getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+
+    if (saved != null && web.restoreState(saved) != null) return;
+    open();
+  }
+
+  private void open() {
+    if (address == null) web.loadUrl(PAGE + "#setup");
+    else web.loadUrl(address);
+  }
+
+  /** Back: the studio closes a sheet or goes back to Scenes first; otherwise the app goes to the background (it keeps running). */
+  private void back() {
+    if (web.getUrl() != null && web.getUrl().startsWith(PAGE)) {
+      if (address != null && web.getUrl().endsWith("#setup")) { web.loadUrl(address); return; }
+      moveTaskToBack(true);
+      return;
+    }
+    web.evaluateJavascript("(window.vstreamBack && window.vstreamBack()) ? 1 : 0", (r) -> {
+      if (!"1".equals(r)) moveTaskToBack(true);
+    });
+  }
+
+  private boolean isStudio(Uri u) {
+    if (address == null || u == null) return false;
+    Uri a = Uri.parse(address);
+    return a.getScheme() != null && a.getScheme().equals(u.getScheme()) && a.getHost() != null && a.getHost().equalsIgnoreCase(u.getHost()) && a.getPort() == u.getPort();
+  }
+
+  private void openOutside(Uri u) {
+    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+  }
+
+  private class Client extends WebViewClient {
+    @Override
+    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+      Uri u = req.getUrl();
+      if ("file".equals(u.getScheme()) || isStudio(u)) return false;
+      openOutside(u); // other sites: the browser
+      return true;
+    }
+
+    @Override
+    public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+      if (!req.isForMainFrame() || "file".equals(req.getUrl().getScheme())) return;
+      lastError = String.valueOf(err.getDescription());
+      view.loadUrl(PAGE + "#offline");
+    }
+  }
+
+  private class Chrome extends WebChromeClient {
+    /** window.open (sign-in pages, "Open on YouTube"): hand the address to the browser. */
+    @Override
+    public boolean onCreateWindow(WebView view, boolean dialog, boolean userGesture, Message result) {
+      WebView catcher = new WebView(MainActivity.this);
+      catcher.setWebViewClient(new WebViewClient() {
+        boolean done;
+        void hand(Uri u) {
+          if (done) return;
+          done = true;
+          openOutside(u);
+          catcher.post(catcher::destroy);
+        }
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { hand(r.getUrl()); return true; }
+        @Override public void onPageStarted(WebView v, String url, Bitmap icon) { hand(Uri.parse(url)); v.stopLoading(); }
+      });
+      ((WebView.WebViewTransport) result.obj).setWebView(catcher);
+      result.sendToTarget();
+      return true;
+    }
+
+    /** The studio asks for the mic (you started a stream from the phone): ask Android once, then let it through. */
+    @Override
+    public void onPermissionRequest(PermissionRequest req) {
+      runOnUiThread(() -> {
+        if (!isStudio(req.getOrigin())) { req.deny(); return; }
+        List<String> grant = new ArrayList<>();
+        for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) grant.add(r);
+        if (grant.isEmpty()) { req.deny(); return; }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+          req.grant(grant.toArray(new String[0]));
+        } else {
+          if (pendingPermission != null) pendingPermission.deny();
+          pendingPermission = req;
+          requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
+        }
+      });
+    }
+
+    /** Image and video uploads. */
+    @Override
+    public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+      if (filesCallback != null) filesCallback.onReceiveValue(null);
+      filesCallback = callback;
+      try {
+        startActivityForResult(params.createIntent(), REQ_FILES);
+      } catch (Exception e) {
+        filesCallback = null;
+        return false;
+      }
+      return true;
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+    if (code != REQ_MIC || pendingPermission == null) return;
+    if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) pendingPermission.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+    else pendingPermission.deny();
+    pendingPermission = null;
+  }
+
+  @Override
+  protected void onActivityResult(int code, int result, Intent data) {
+    if (code == REQ_FILES && filesCallback != null) {
+      filesCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+      filesCallback = null;
+      return;
+    }
+    super.onActivityResult(code, result, data);
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle out) {
+    super.onSaveInstanceState(out);
+    web.saveState(out);
+  }
+
+  @Override
+  protected void onDestroy() {
+    web.destroy();
+    super.onDestroy();
+  }
+
+  /** What the studio and the setup page can ask of the app (window.vstreamApp). */
+  private class Bridge {
+    /** The studio says a stream is running (or not): keep the screen on meanwhile. */
+    @JavascriptInterface
+    public void keepAwake(boolean on) {
+      runOnUiThread(() -> {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+      });
+    }
+
+    @JavascriptInterface public String address() { return address != null ? address : ""; }
+    @JavascriptInterface public String defaultAddress() { return DEFAULT_ADDRESS; }
+    @JavascriptInterface public String lastError() { return lastError; }
+    @JavascriptInterface public String version() { return BuildInfo.VERSION; }
+
+    /** Saves the studio address (http or https only) and opens it. */
+    @JavascriptInterface
+    public String connect(String raw) {
+      String a = raw == null ? "" : raw.trim();
+      if (!a.matches("(?i)^https?://.*")) a = "https://" + a;
+      Uri u = Uri.parse(a);
+      if (u.getHost() == null || u.getHost().isEmpty() || !("http".equalsIgnoreCase(u.getScheme()) || "https".equalsIgnoreCase(u.getScheme()))) return "That doesn't look like an address.";
+      String origin = u.getScheme().toLowerCase() + "://" + u.getHost().toLowerCase() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "/";
+      address = origin;
+      prefs.edit().putString(KEY_ADDRESS, origin).apply();
+      runOnUiThread(() -> web.loadUrl(origin));
+      return "";
+    }
+
+    @JavascriptInterface public void retry() { runOnUiThread(MainActivity.this::open); }
+    @JavascriptInterface public void changeAddress() { runOnUiThread(() -> web.loadUrl(PAGE + "#setup")); }
+
+    @JavascriptInterface
+    public boolean openTailscale() {
+      Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+      if (i == null) return false;
+      runOnUiThread(() -> startActivity(i));
+      return true;
+    }
+  }
+}

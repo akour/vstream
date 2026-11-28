@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, previewDiffers, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
@@ -10,6 +10,7 @@ import { LivePanel, useUnreadChat } from './Live';
 import { TransitionPicker } from './Scenes';
 import { EditStage, ProgramStage, StatsStrip, StreamAlerts, useSafeZones } from './Stage';
 import { EngineChip, LiveControl } from './TopBar';
+import { onBack } from '../nativeApp';
 
 type Tab = 'scenes' | 'edit' | 'games' | 'chat' | 'stats';
 const TABS: [Tab, string, IconName, Mode][] = [['scenes', 'Scenes', 'scenes', 'studio'], ['edit', 'Edit', 'edit', 'studio'], ['games', 'Games', 'games', 'studio'], ['chat', 'Chat', 'chat', 'studio'], ['stats', 'Stats', 'stats', 'insights']];
@@ -48,6 +49,10 @@ export function MobileStudio() {
   const [safe, setSafe] = useSafeZones();
   const modeFor = (t: Tab) => TABS.find((x) => x[0] === t)![3];
   const setTab = (t: Tab) => { setTabRaw(t); if (modeFor(t) !== mode) actions.setMode(modeFor(t)); };
+  // Android Back (in the app): from any tab, back to Scenes first.
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  useEffect(() => onBack(() => { if (tabRef.current === 'scenes') return false; setTab('scenes'); return true; }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (modeFor(tab) !== mode) actions.setMode(modeFor(tab)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const live = (scenes.find((x) => x.id === liveId) ?? scenes[0]);
   const showStage = tab === 'scenes' || tab === 'edit' || tab === 'games';

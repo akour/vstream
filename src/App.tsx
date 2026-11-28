@@ -14,6 +14,7 @@ import { Sheets } from './ui/Sheets';
 import { StudioCenter } from './ui/Stage';
 import { TopBar } from './ui/TopBar';
 import { loadSettings, micDeviceId } from './ui/settings';
+import { nativeApp, runBack } from './nativeApp';
 
 function useKeyboard() {
   const sheet = useSheet();
@@ -61,6 +62,8 @@ function useStreamLifecycle() {
   const busy = BUSY_STATES.includes(out.state);
 
   useEffect(() => { void loadSettings().then((s) => rejoinIfLive({ micDeviceId: micDeviceId(), quality: s?.quality ?? 1280 })); }, []);
+  // In the Android app: keep the phone's screen on while a stream runs.
+  useEffect(() => { nativeApp()?.keepAwake(busy); }, [busy]);
   useEffect(() => {
     if (!busy || isControl()) return; // with the engine, closing this window is harmless
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -107,8 +110,15 @@ export function App() {
   const loaded = useStore((s) => s.loaded);
   const mobile = useMedia('(max-width: 819px)');
   const recap = useRecap();
+  const sheet = useSheet();
   useKeyboard();
   useStreamLifecycle();
+  // Android Back (in the app): close a sheet, leave the recap, then whatever the layout handles (back to Scenes).
+  window.vstreamBack = () => {
+    if (sheet) { closeSheet(); return true; }
+    if (recap) { openRecap(null); return true; }
+    return runBack();
+  };
   if (!loaded) return <div className="loading"><span className="spin" />Loading the studio…</div>;
   return (
     <>

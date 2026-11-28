@@ -12,6 +12,7 @@ import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type S
 import { GAMES, GameLanguage, startGame, useGameActivity, type GameId } from './Games';
 import { TiktokChat } from './Tiktok';
 import { FacebookChat } from './Facebook';
+import { nativeApp } from '../nativeApp';
 
 /* ---------- YouTube account ---------- */
 /** Google sends the browser back to 127.0.0.1; from another machine (the Deck's studio on the laptop or phone) that page can't load. */
@@ -350,6 +351,13 @@ function SettingsSheet() {
         </section>
       </>}
       {tab === 'look' && <>
+        {nativeApp() && (
+          <section className="set-sec"><h3>This app</h3>
+            <div className="opt-row"><span>Studio: <span className="mono">{nativeApp()!.address().replace(/^https?:\/\//, '').replace(/\/$/, '')}</span></span>
+              <button className="btn sm" onClick={() => nativeApp()!.changeAddress()}>Change</button></div>
+            <p className="field-h">vStream for Android v{nativeApp()!.version()}. The screen stays on while you're live.</p>
+          </section>
+        )}
         <AppearanceSection />
         <section className="set-sec"><button className="btn sm" onClick={() => openSheet('shortcuts')}><Icon n="kbd" s={15} />Keyboard shortcuts</button></section>
       </>}
@@ -371,7 +379,7 @@ function AppearanceSection() {
         </div>
       </div>
       <div className="opt-row"><span>Size</span><Seg size="sm" value={a.size} label="Size" onChange={(size) => setAppearance({ size })} options={[['compact', 'Compact'], ['normal', 'Normal'], ['large', 'Large']]} /></div>
-      <p className="field-h">Saved on this computer. It changes only how vStream looks here, never the stream.</p>
+      <p className="field-h">Saved on this device. It changes only how vStream looks here, never the stream.</p>
     </section>
   );
 }
