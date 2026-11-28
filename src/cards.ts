@@ -31,6 +31,8 @@ export interface CardsState {
   viewers: number;
   settings: { cooldownMinutes: number; printSeconds: number };
   testPlayers: number;
+  /** The games' language: the card labels and the machine's text follow it. */
+  lang?: 'en' | 'ar';
 }
 
 export const RARITY: Record<FanCard['rarity'], { label: string; color: string }> = {
@@ -47,7 +49,33 @@ let offset = 0;
 export function onCardsState(s: CardsState) {
   state = s;
   offset = s.serverNow - Date.now();
+  if (s.lang === 'ar') void arabicFont?.load().catch(() => {});
 }
+
+// Arabic letters come from the bundled Cairo font (served with the overlays); Latin keeps the usual font.
+const arabicFont = typeof FontFace === 'undefined' ? null : new FontFace('Cairo', 'url(/plugins/fonts/cairo-arabic.woff2)', {
+  weight: '200 1000', unicodeRange: 'U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF',
+});
+if (arabicFont) { document.fonts.add(arabicFont); void arabicFont.load().catch(() => {}); } // small, local: ready for any Arabic text (cards, chat highlights, text layers)
+const isAr = () => state?.lang === 'ar';
+/** Everything the machine and the cards say, in the games' language. */
+const TEXT = {
+  en: {
+    rarity: { common: 'COMMON', uncommon: 'UNCOMMON', rare: 'RARE', epic: 'EPIC', legendary: 'LEGENDARY', mythic: 'MYTHIC' },
+    role: { member: '★ MEMBER', mod: '◆ MOD', host: '♛ HOST' },
+    stats: { AURA: 'AURA', LUCK: 'LUCK', HYPE: 'HYPE' } as Record<string, string>,
+    back: 'FAN CARD', machine: '⭐ FAN CARDS', printed: (n: number) => `${n} printed`, typeAny: '💬 Type anything to get your card',
+    waiting: 'Waiting for chat… say hi to get your card!', upNext: (names: string) => `Up next: ${names}`,
+  },
+  ar: {
+    rarity: { common: 'عادية', uncommon: 'غير شائعة', rare: 'نادرة', epic: 'ملحمية', legendary: 'أسطورية', mythic: 'خرافية' },
+    role: { member: '★ عضو', mod: '◆ مشرف', host: '♛ المضيف' },
+    stats: { AURA: 'هالة', LUCK: 'حظ', HYPE: 'حماس' } as Record<string, string>,
+    back: 'بطاقة معجب', machine: '⭐ بطاقات المعجبين', printed: (n: number) => `طُبعت ${n}`, typeAny: '💬 اكتب أي شيء لتحصل على بطاقتك',
+    waiting: 'بانتظار الشات… سلّم لتحصل على بطاقتك!', upNext: (names: string) => `التالي: ${names}`,
+  },
+};
+const tx = () => TEXT[isAr() ? 'ar' : 'en'];
 
 // ---- profile pictures (through the backend, so the canvas stays exportable) ----
 const pics = new Map<string, HTMLImageElement>();
@@ -69,7 +97,7 @@ export const ROLE: Record<'host' | 'mod' | 'member', { label: string; color: str
   host: { label: '♛ HOST', color: '#ff3b5c' },
 };
 
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
+const FONT = 'Inter, "Segoe UI", Cairo, system-ui, sans-serif';
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
@@ -181,15 +209,17 @@ function paintCardFront(ctx: CanvasRenderingContext2D, card: FanCard, x: number,
     ctx.roundRect(x + 1.3 * u, y + 1.3 * u, w - 2.6 * u, h - 2.6 * u, 5.4 * u);
     ctx.stroke();
   }
-  // Header.
+  // Header (mirrored in Arabic: the rarity on the right).
+  const ar = isAr();
+  ctx.direction = ar ? 'rtl' : 'ltr';
   ctx.textBaseline = 'middle';
   ctx.font = `900 ${5.2 * u}px ${FONT}`;
   ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.fillText(r.label, x + 8 * u, y + 10 * u);
-  ctx.textAlign = 'right';
+  ctx.textAlign = ar ? 'right' : 'left';
+  ctx.fillText(tx().rarity[card.rarity], ar ? x + w - 8 * u : x + 8 * u, y + 10 * u);
+  ctx.textAlign = ar ? 'left' : 'right';
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.fillText(`#${String(card.no).padStart(4, '0')}`, x + w - 8 * u, y + 10 * u);
+  ctx.fillText(`#${String(card.no).padStart(4, '0')}`, ar ? x + 8 * u : x + w - 8 * u, y + 10 * u);
   // Picture.
   const pw = w - 26 * u;
   avatar(ctx, card, x + 13 * u, y + 16 * u, pw, pw, 3 * u);
@@ -200,14 +230,15 @@ function paintCardFront(ctx: CanvasRenderingContext2D, card: FanCard, x: number,
   ctx.stroke();
   if (role) { // label on the picture's top-left corner
     ctx.font = `900 ${4.6 * u}px ${FONT}`;
-    const lw = ctx.measureText(role.label).width + 6 * u;
+    const label = tx().role[card.role as 'host' | 'mod' | 'member'];
+    const lw = ctx.measureText(label).width + 6 * u;
     ctx.fillStyle = role.color;
     ctx.beginPath();
     ctx.roundRect(x + 15.5 * u, y + 18.5 * u, lw, 7.4 * u, 3.7 * u);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'left';
-    ctx.fillText(role.label, x + 18.5 * u, y + 22.4 * u);
+    ctx.fillText(label, x + 18.5 * u, y + 22.4 * u);
   }
   // Name + title.
   let ty = y + 16 * u + pw + 9 * u;
@@ -222,22 +253,23 @@ function paintCardFront(ctx: CanvasRenderingContext2D, card: FanCard, x: number,
   // Stats.
   ty += 8.5 * u;
   for (const [k, v] of Object.entries(card.stats)) {
-    ctx.textAlign = 'left';
+    // Arabic: the label on the right, the bar fills from the right, the number on the left.
+    ctx.textAlign = ar ? 'right' : 'left';
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = `800 ${4.3 * u}px ${FONT}`;
-    ctx.fillText(k, x + 9 * u, ty);
-    const bx = x + 27 * u, bw = w - 50 * u;
+    ctx.fillText(tx().stats[k] ?? k, ar ? x + w - 9 * u : x + 9 * u, ty);
+    const bx = ar ? x + 23 * u : x + 27 * u, bw = w - 50 * u;
     ctx.fillStyle = 'rgba(255,255,255,0.1)';
     ctx.beginPath();
     ctx.roundRect(bx, ty - 1.6 * u, bw, 3.2 * u, 1.6 * u);
     ctx.fill();
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(bx, ty - 1.6 * u, bw * (v / 99), 3.2 * u, 1.6 * u);
+    ctx.roundRect(ar ? bx + bw * (1 - v / 99) : bx, ty - 1.6 * u, bw * (v / 99), 3.2 * u, 1.6 * u);
     ctx.fill();
-    ctx.textAlign = 'right';
+    ctx.textAlign = ar ? 'left' : 'right';
     ctx.fillStyle = '#fff';
-    ctx.fillText(String(v), x + w - 9 * u, ty);
+    ctx.fillText(String(v), ar ? x + 9 * u : x + w - 9 * u, ty);
     ty += 6.5 * u;
   }
   ctx.restore();
@@ -273,7 +305,7 @@ function drawCardBack(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.font = `${22 * u}px "Noto Color Emoji", sans-serif`;
   ctx.fillText('⭐', x + w / 2, y + h * 0.42);
   ctx.font = `900 ${9 * u}px ${FONT}`;
-  ctx.fillText('FAN CARD', x + w / 2, y + h * 0.6);
+  ctx.fillText(tx().back, x + w / 2, y + h * 0.6);
   ctx.restore();
 }
 
@@ -323,7 +355,8 @@ export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff';
   ctx.font = `900 ${50 * k}px ${FONT}`;
-  ctx.fillText('⭐ FAN CARDS', cx, my + 62 * k);
+  ctx.direction = isAr() ? 'rtl' : 'ltr';
+  ctx.fillText(tx().machine, cx, my + 62 * k);
   // Lights: chase while printing.
   for (let i = 0; i < 9; i++) {
     const on = printing ? (Math.floor(now / 90) + i) % 3 === 0 : i % 2 === Math.floor(now / 700) % 2;
@@ -336,8 +369,8 @@ export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
   ctx.beginPath();
   ctx.roundRect(cx - 300 * k, slotY - 8 * k, 600 * k, 16 * k, 8 * k);
   ctx.fill();
-  pill(ctx, mx + mw - 10 * k, my - 56 * k, 46 * k, `${s.count} printed`, 'rgba(0,0,0,0.55)', 'right');
-  pill(ctx, mx + 10 * k, my - 56 * k, 46 * k, '💬 Type anything to get your card', 'rgba(0,0,0,0.55)', 'left');
+  pill(ctx, mx + mw - 10 * k, my - 56 * k, 46 * k, isAr() ? tx().typeAny : tx().printed(s.count), 'rgba(0,0,0,0.55)', 'right');
+  pill(ctx, mx + 10 * k, my - 56 * k, 46 * k, isAr() ? tx().printed(s.count) : tx().typeAny, 'rgba(0,0,0,0.55)', 'left');
 
   // The card being printed.
   const cw = 540 * k, ch = cw * 1.4, cy = l.y + Math.min(l.h * 0.5, 1000 * k) - ch / 2 + 60 * k;
@@ -400,14 +433,14 @@ export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
     ctx.restore();
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    pill(ctx, cx, slotY + 40 * k, 60 * k, 'Waiting for chat… say hi to get your card!', 'rgba(0,0,0,0.6)');
+    pill(ctx, cx, slotY + 40 * k, 60 * k, tx().waiting, 'rgba(0,0,0,0.6)');
   }
 
   // Up next + recent pulls.
   const wallY = l.y + l.h - 330 * k;
   if (s.waiting) {
     const names = s.queue.slice(0, 3).map((n) => short(n, 14)).join(' · ');
-    pill(ctx, cx, wallY - 70 * k, 50 * k, `Up next: ${names}${s.waiting > 3 ? ` +${s.waiting - 3}` : ''}`, 'rgba(0,0,0,0.6)');
+    pill(ctx, cx, wallY - 70 * k, 50 * k, tx().upNext(`${names}${s.waiting > 3 ? ` +${s.waiting - 3}` : ''}`), 'rgba(0,0,0,0.6)');
   }
   const mini = 120 * k, gap = 14 * k, list = s.recent.slice(0, 7);
   let x = cx - (list.length * (mini + gap) - gap) / 2;

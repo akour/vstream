@@ -54,6 +54,9 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
+/** Arabic lines read right to left (so "!" and "؟" land on the correct side); the bundled Cairo font covers Arabic letters. */
+export const textDir = (t: string): CanvasDirection => (/^[^\p{L}]*\p{Script=Arabic}/u.test(t) ? 'rtl' : 'ltr');
+
 function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
   if (l.backgroundOn) {
     ctx.fillStyle = l.background;
@@ -63,7 +66,7 @@ function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
   ctx.save();
   roundRect(ctx, l.x, l.y, l.w, l.h, l.backgroundOn ? l.radius : 0);
   ctx.clip();
-  ctx.font = `${l.fontWeight} ${l.fontSize}px ${l.fontFamily}`;
+  ctx.font = `${l.fontWeight} ${l.fontSize}px ${l.fontFamily}, Cairo`;
   ctx.fillStyle = l.color;
   ctx.textAlign = l.align;
   ctx.textBaseline = 'middle';
@@ -77,7 +80,7 @@ function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
   const lh = l.fontSize * 1.2;
   const top = l.y + l.h / 2 - ((lines.length - 1) * lh) / 2;
   const x = l.align === 'left' ? l.x + l.padding : l.align === 'right' ? l.x + l.w - l.padding : l.x + l.w / 2;
-  lines.forEach((line, i) => ctx.fillText(line, x, top + i * lh));
+  lines.forEach((line, i) => { ctx.direction = textDir(line); ctx.fillText(line, x, top + i * lh); });
   ctx.restore();
 }
 

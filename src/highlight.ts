@@ -1,4 +1,5 @@
 import { CANVAS_W } from './types';
+import { textDir } from './renderer';
 
 /**
  * "Show on stream": a chat message shown over the program for a few seconds.
@@ -40,7 +41,7 @@ export function drawHighlight(ctx: CanvasRenderingContext2D, h: Highlight, now =
   ctx.translate(CANVAS_W / 2, y + 90);
   ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
   ctx.translate(-CANVAS_W / 2, -(y + 90));
-  ctx.font = '600 46px "Instrument Sans", Inter, system-ui, sans-serif';
+  ctx.font = '600 46px "Instrument Sans", Inter, Cairo, system-ui, sans-serif';
   const lines = wrap(ctx, h.text, w - 210, 3);
   const hgt = Math.max(180, 110 + lines.length * 56);
   ctx.fillStyle = 'rgba(12,14,22,0.93)';
@@ -56,7 +57,7 @@ export function drawHighlight(ctx: CanvasRenderingContext2D, h: Highlight, now =
   ctx.arc(x + 90, y + hgt / 2, 52, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = `hsl(${hu} 85% 90%)`;
-  ctx.font = '800 40px Archivo, Inter, system-ui, sans-serif';
+  ctx.font = '800 40px Archivo, Inter, Cairo, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const ini = (h.author.replace(/[^\p{L}\p{N} ]/gu, ' ').split(' ').filter(Boolean).map((p) => p[0]).join('').slice(0, 2) || '?').toUpperCase();
@@ -64,10 +65,11 @@ export function drawHighlight(ctx: CanvasRenderingContext2D, h: Highlight, now =
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = ROLE_COLOR[h.role] ?? '#F5B544';
-  ctx.font = '800 34px Archivo, Inter, system-ui, sans-serif';
+  ctx.font = '800 34px Archivo, Inter, Cairo, system-ui, sans-serif';
+  ctx.direction = textDir(h.author);
   ctx.fillText(h.author, x + 170, y + 70);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 46px "Instrument Sans", Inter, system-ui, sans-serif';
-  lines.forEach((l, i) => ctx.fillText(l, x + 170, y + 128 + i * 56));
+  ctx.font = '600 46px "Instrument Sans", Inter, Cairo, system-ui, sans-serif';
+  lines.forEach((l, i) => { ctx.direction = textDir(l); ctx.fillText(l, x + 170, y + 128 + i * 56); });
   ctx.restore();
 }

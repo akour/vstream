@@ -6,6 +6,8 @@ import { createHostBot } from '../host-bot.mjs';
 import { createTestPlayers } from '../test-players.mjs';
 import { createYoutube } from '../youtube.mjs';
 import { createOpenTdb } from './opentdb.mjs';
+import { createArabicTrivia } from './trivia-ar.mjs';
+import { createGameLanguage } from './lang.mjs';
 import { createTrivia } from './trivia.mjs';
 import { createCards } from './cards.mjs';
 import { createFirst } from './first.mjs';
@@ -21,17 +23,26 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   const clients = new Map(); // ws -> role
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 
+  // The games' language (English or Arabic): questions, bosses, cards, overlays, the host bot.
+  const lang = await createGameLanguage();
+  const sources = { en: createOpenTdb(), ar: createArabicTrivia() };
+  const questions = {
+    fetchQuestions: (o) => sources[lang.get()].fetchQuestions(o),
+    listCategories: () => sources[lang.get()].listCategories(),
+  };
+
   let players = null;
   const trivia = await createTrivia({
     chat,
-    questions: createOpenTdb(),
+    questions,
+    lang,
     onChange: () => {
       players?.onTriviaChange();
       broadcastTrivia();
     },
   });
   // Fan Cards: state changes only when a card starts/ends or the line changes.
-  const cards = await createCards({ chat, onChange: () => { players?.onCardsChange(); broadcastCards(); } });
+  const cards = await createCards({ chat, lang, onChange: () => { players?.onCardsChange(); broadcastCards(); } });
   const cardsMsg = () => ({ type: 'cards', state: { ...cards.state(), testPlayers: players?.count() ?? 0 } });
   function broadcastCards() {
     const msg = cardsMsg();
@@ -39,7 +50,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   }
 
   // Which Came First?: every page (overlay and studio) gets the same state; the answer stays hidden until the reveal.
-  const first = await createFirst({ chat, onChange: () => { players?.onFirstChange(); broadcastFirst(); } });
+  const first = await createFirst({ chat, lang, onChange: () => { players?.onFirstChange(); broadcastFirst(); } });
   const firstMsg = () => ({ type: 'first', state: { ...first.state(), testPlayers: players?.count() ?? 0 } });
   function broadcastFirst() {
     const msg = firstMsg();
@@ -48,7 +59,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   setInterval(() => clients.size && broadcastFirst(), 5000).unref(); // keeps countdowns honest
 
   // Boss Raid: same for every page; hits arrive fast, so the game coalesces its updates.
-  const boss = await createBoss({ chat, onChange: () => { players?.onBossChange(); broadcastBoss(); } });
+  const boss = await createBoss({ chat, lang, onChange: () => { players?.onBossChange(); broadcastBoss(); } });
   const bossMsg = () => ({ type: 'boss', state: { ...boss.state(), testPlayers: players?.count() ?? 0 } });
   function broadcastBoss() {
     const msg = bossMsg();
@@ -56,7 +67,13 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   }
   setInterval(() => clients.size && broadcastBoss(), 5000).unref();
 
-  players = createTestPlayers({ chat, trivia, cards, first, boss });
+  players = createTestPlayers({ chat, trivia, cards, first, boss, lang });
+  lang.subscribe(() => {
+    trivia.languageChanged(); // drops English questions queued for later, re-fetches in the new language
+    broadcastCards();
+    broadcastFirst();
+    broadcastBoss();
+  });
 
   // The round games all read chat answers (A–D, 1/2, any message), so only one runs at a time:
   // starting one stops the others. Fan Cards runs alongside any of them.
@@ -88,7 +105,7 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
 
   // The host bot: a clearly named helper in the live chat (game moments, !games, rare tips).
   let bot = null;
-  bot = createHostBot({ chat, youtube, facebook, games: { trivia, first, boss, cards }, onChange: () => bot && broadcastStudio({ type: 'bot', state: bot.state() }) });
+  bot = createHostBot({ chat, youtube, facebook, lang, games: { trivia, first, boss, cards }, onChange: () => bot && broadcastStudio({ type: 'bot', state: bot.state() }) });
 
   // Stream stats panel: viewers, chat, likes, views, health over the stream.
   const stats = await createStats({ chat, ingest, youtube, cards, onChange: () => broadcastStudio({ type: 'stats', state: stats.state() }) });
@@ -131,6 +148,8 @@ export async function mountGames(app, { wrap, baseUrl, ingest }) {
   r.post('/cards/reset', (_req, res) => { cards.reset(); res.json({ ok: true }); });
   r.post('/cards/print', json, (req, res) => res.json({ ok: cards.printFor(String(req.body?.name || 'You').slice(0, 60)) }));
   r.put('/cards/settings', json, (req, res) => res.json(cards.updateSettings(req.body || {})));
+  r.get('/language', (_req, res) => res.json({ lang: lang.get() }));
+  r.put('/language', json, wrap(async (req, res) => res.json({ lang: await lang.set(req.body?.lang) })));
   r.put('/test-players', json, (req, res) => {
     const n = players.setCount(req.body?.count);
     broadcastTrivia();

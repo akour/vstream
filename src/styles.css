@@ -1,3 +1,6 @@
+/* Arabic letters (chat, game text): the bundled Cairo font; Latin keeps the studio fonts. */
+@font-face { font-family: 'Cairo'; font-weight: 200 1000; font-display: swap; src: url(/plugins/fonts/cairo-arabic.woff2) format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
 :root {
   /* Layout: a broadcast desk. Scenes rail · 9:16 stage · context panel; phones get the stage on top and a tab bar.
      The look matches the vStream website: broadcast signal colors (amber cue, tally red, preview green),
@@ -16,7 +19,7 @@
   --stage-bg: #000000; --desk: #08090B; --desk-line: #1D2025;
   --scrim: rgba(4, 6, 10, .66); --shadow: 0 24px 70px -24px rgba(0, 0, 0, .85);
   --f-display: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
-  --f-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --f-body: 'Instrument Sans', Cairo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }
@@ -408,6 +411,8 @@ body.dragging-layer, body.dragging-layer * { cursor: grabbing !important; user-s
 .q-opts li.right i { background: var(--next-soft); }
 .q-opts b { font: 700 11px/1 var(--f-mono); width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; background: var(--line-strong); flex: none; }
 .q-a { flex: 1; min-width: 0; }
+/* Game text can be Arabic (Games → Game language): right-to-left word order, kept left-aligned like the rest of the studio. */
+.q-text, .q-a, .q-card .muted, .board li > span, .queue li, .printing strong, .printing .muted, .np-text .muted, .boss-row strong, .msg-text, .msg-name { unicode-bidi: plaintext; text-align: left; }
 .board { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .board li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: var(--raised); }
 .board li > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

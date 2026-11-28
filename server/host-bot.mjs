@@ -1,4 +1,5 @@
 import { readJson, writeJson } from './storage.mjs';
+import { foldArabic } from './games/arabic.mjs';
 
 /**
  * The host bot: one clearly named helper in the live chat (like Nightbot), never
@@ -24,19 +25,56 @@ const MIN_GAP_MS = 45_000;
 const HELP_GAP_MS = 60_000;
 const BUSY = 4; // this many viewer messages in the last minute = chat is busy: no tips
 
-const HOW = {
-  trivia: 'Trivia: answer with A, B, C or D. Faster right answers score more.',
-  first: 'Which Came First?: type 1 or 2 for the one that came first.',
-  boss: 'Boss Raid: every message attacks the boss. Type the weak spot word for 3× damage.',
-  cards: 'Fan Cards: say hi to get your own card on stream.',
+/** Everything the bot says, in the games' language. */
+const LINES = {
+  en: {
+    how: {
+      trivia: 'Trivia: answer with A, B, C or D. Faster right answers score more.',
+      first: 'Which Came First?: type 1 or 2 for the one that came first.',
+      boss: 'Boss Raid: every message attacks the boss. Type the weak spot word for 3× damage.',
+      cards: 'Fan Cards: say hi to get your own card on stream.',
+    },
+    tips: [
+      'Type !games any time to see how to play.',
+      'New here? Say hi 👋 and you are in the next game.',
+      'Points add up across rounds: the leaderboard shows the top players.',
+    ],
+    none: 'No game right now. Games here: Trivia, Which Came First?, Boss Raid and Fan Cards.',
+    triviaStart: (how) => `Trivia is starting! ${how}`,
+    triviaWinner: (name, points) => `🏆 Trivia winner: ${name} with ${points} points! GG everyone.`,
+    firstStart: 'Which Came First? is on! Type 1 or 2 for the one that came first.',
+    bossAppears: (b, weak) => `${b.emoji} ${b.name} appeared! Every message attacks. Type ${weak} for 3× damage.`,
+    bossDown: (name, last, mvp) => `🏆 ${name} is down!${last ? ` Last hit: ${last}.` : ''}${mvp ? ` MVP: ${mvp}.` : ''}`,
+    bossEscaped: (name) => `💨 ${name} got away! Next one will be ready soon.`,
+    theBoss: 'The boss',
+  },
+  ar: {
+    how: {
+      trivia: 'المسابقة: جاوب بـ أ أو ب أو ج أو د. الإجابة الصحيحة الأسرع تكسب نقاطًا أكثر.',
+      first: 'أيهما جاء أولًا؟: اكتب 1 أو 2 للذي جاء أولًا.',
+      boss: 'معركة الزعيم: كل رسالة هجوم على الزعيم. اكتب كلمة نقطة الضعف لضرر ×3.',
+      cards: 'بطاقات المعجبين: سلّم في الشات وتظهر بطاقتك على البث.',
+    },
+    tips: [
+      'اكتب !العاب في أي وقت لتعرف طريقة اللعب.',
+      'جديد هنا؟ سلّم 👋 وادخل اللعبة القادمة.',
+      'النقاط تتجمع بين الجولات: لوحة الصدارة تعرض الأفضل.',
+    ],
+    none: 'لا توجد لعبة الآن. الألعاب هنا: المسابقة، أيهما جاء أولًا؟، معركة الزعيم، وبطاقات المعجبين.',
+    triviaStart: (how) => `بدأت المسابقة! ${how.split(': ')[1]}`,
+    triviaWinner: (name, points) => `🏆 الفائز في المسابقة: ${name} بـ ${points} نقطة! أحسنتم جميعًا.`,
+    firstStart: 'بدأت "أيهما جاء أولًا؟"! اكتب 1 أو 2 للذي جاء أولًا.',
+    bossAppears: (b, weak) => `${b.emoji} ظهر ${b.name}! كل رسالة هجوم. اكتب «${weak}» لضرر ×3.`,
+    bossDown: (name, last, mvp) => `🏆 سقط ${name}!${last ? ` الضربة الأخيرة: ${last}.` : ''}${mvp ? ` الأفضل: ${mvp}.` : ''}`,
+    bossEscaped: (name) => `💨 هرب ${name}! الزعيم القادم قريبًا.`,
+    theBoss: 'الزعيم',
+  },
 };
-const TIPS = [
-  'Type !games any time to see how to play.',
-  'New here? Say hi 👋 and you are in the next game.',
-  'Points add up across rounds: the leaderboard shows the top players.',
-];
+/** "!games" and friends, in English or Arabic ("!العاب", "!مساعدة"). */
+const ASKS_HELP = (text) => /^!(games?|help|play|how)\b/i.test(text.trim()) || /^!\s*(العاب|الالعاب|مساعده|المساعده|ساعدوني|كيف)/.test(foldArabic(text.trim()));
 
-export function createHostBot({ chat, youtube, facebook, games, onChange, now = Date.now }) {
+export function createHostBot({ chat, youtube, facebook, lang, games, onChange, now = Date.now }) {
+  const L = () => LINES[lang?.get() === 'ar' ? 'ar' : 'en'];
   const outs = [['youtube', youtube], ['facebook', facebook]].filter(([, o]) => o);
   const postTo = () => outs.find(([, o]) => o.canPost?.()) || null;
   let settings = { ...BOT_DEFAULTS };
@@ -92,9 +130,9 @@ export function createHostBot({ chat, youtube, facebook, games, onChange, now = 
     lastViewerAt = t;
     viewerTimes.push(t);
     while (viewerTimes.length && viewerTimes[0] < t - 60_000) viewerTimes.shift();
-    if (/^!(games?|help|play|how)\b/i.test(m.text.trim()) && t - lastHelpAt > HELP_GAP_MS) {
+    if (ASKS_HELP(m.text) && t - lastHelpAt > HELP_GAP_MS) {
       const on = activeGames();
-      const text = on.length ? on.map((g) => HOW[g]).join(' ') : `No game right now. Games here: Trivia, Which Came First?, Boss Raid and Fan Cards.`;
+      const text = on.length ? on.map((g) => L().how[g]).join(' ') : L().none;
       if (say(text, { important: true })) lastHelpAt = t;
     }
   });
@@ -122,21 +160,20 @@ export function createHostBot({ chat, youtube, facebook, games, onChange, now = 
     prev = p;
     if (!was || !settings.enabled) return;
     // Game moments
-    if (['idle', 'finished'].includes(was.trivia) && !['idle', 'finished'].includes(p.trivia)) return void say(`Trivia is starting! ${HOW.trivia}`, { important: true });
+    const T = L();
+    if (['idle', 'finished'].includes(was.trivia) && !['idle', 'finished'].includes(p.trivia)) return void say(T.triviaStart(T.how.trivia), { important: true });
     if (was.trivia !== 'finished' && p.trivia === 'finished') {
       const w = p.tr.fullLeaderboard?.[0];
-      if (w) return void say(`🏆 Trivia winner: ${w.name} with ${w.points} points! GG everyone.`, { important: true });
+      if (w) return void say(T.triviaWinner(w.name, w.points), { important: true });
     }
-    if (was.first === 'idle' && p.first !== 'idle') return void say(`Which Came First? is on! ${HOW.first.split(': ')[1]}`, { important: true });
-    if (was.boss !== 'fight' && p.boss === 'fight' && p.bo.boss) {
-      return void say(`${p.bo.boss.emoji} ${p.bo.boss.name} appeared! Every message attacks. Type ${p.bo.weak} for 3× damage.`, { important: true });
-    }
+    if (was.first === 'idle' && p.first !== 'idle') return void say(T.firstStart, { important: true });
+    if (was.boss !== 'fight' && p.boss === 'fight' && p.bo.boss) return void say(T.bossAppears(p.bo.boss, p.bo.weak), { important: true });
     if (was.boss !== 'defeated' && p.boss === 'defeated' && p.bo.result) {
       const r = p.bo.result;
-      return void say(`🏆 ${p.bo.boss?.name || 'The boss'} is down!${r.lastHit ? ` Last hit: ${r.lastHit.name}.` : ''}${r.mvp ? ` MVP: ${r.mvp.name}.` : ''}`, { important: true });
+      return void say(T.bossDown(p.bo.boss?.name || T.theBoss, r.lastHit?.name, r.mvp?.name), { important: true });
     }
-    if (was.boss !== 'escaped' && p.boss === 'escaped') return void say(`💨 ${p.bo.boss?.name || 'The boss'} got away! Next one will be ready soon.`, { important: true });
-    if (!was.cards && p.cards && !activeGames(p).some((g) => g !== 'cards')) return void say(HOW.cards, { important: true });
+    if (was.boss !== 'escaped' && p.boss === 'escaped') return void say(T.bossEscaped(p.bo.boss?.name || T.theBoss), { important: true });
+    if (!was.cards && p.cards && !activeGames(p).some((g) => g !== 'cards')) return void say(T.how.cards, { important: true });
     // Quiet chat: one tip, rarely
     const t = now();
     if (roundOpen(p)) return;
@@ -144,7 +181,7 @@ export function createHostBot({ chat, youtube, facebook, games, onChange, now = 
     if (t - lastViewerAt < settings.quietSeconds * 1000) return;
     if (t - lastTipAt < settings.tipEverySeconds * 1000) return;
     const on = activeGames(p);
-    const pool = [...on.map((g) => HOW[g]), ...TIPS];
+    const pool = [...on.map((g) => T.how[g]), ...T.tips];
     const text = pool[tipIdx++ % pool.length];
     if (say(text)) lastTipAt = t;
   }

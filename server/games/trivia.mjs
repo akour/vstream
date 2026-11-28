@@ -59,7 +59,7 @@ function clampSettings(s) {
   };
 }
 
-export async function createTrivia({ chat, questions, onChange, now = Date.now }) {
+export async function createTrivia({ chat, questions, lang, onChange, now = Date.now }) {
   const saved = await readJson(FILE, {});
   let settings = clampSettings({ ...DEFAULT_SETTINGS, ...saved.settings });
   /** Per-stream leaderboard: authorId -> { name, points, correct, answered, streak, best } */
@@ -98,16 +98,20 @@ export async function createTrivia({ chat, questions, onChange, now = Date.now }
   }
 
   // ---- questions ----
+  let queueGen = 0; // bumps when the filter or the language changes: late answers from the old fetch are dropped
   function refill() {
     if (refilling) return refilling;
-    refilling = questions
+    const gen = queueGen;
+    const p = questions
       .fetchQuestions({ amount: 10, category: settings.category, difficulty: settings.difficulty })
-      .then((qs) => { queue.push(...qs); })
-      .finally(() => { refilling = null; });
-    return refilling;
+      .then((qs) => { if (gen === queueGen) queue.push(...qs); })
+      .finally(() => { if (refilling === p) refilling = null; });
+    refilling = p;
+    return p;
   }
+  function dropQueue() { queueGen++; queue = []; refilling = null; }
   async function nextQuestion() {
-    if (!queue.length) await refill();
+    for (let i = 0; i < 3 && !queue.length; i++) await refill();
     const q = queue.shift();
     if (queue.length < 3) refill().catch(() => {});
     if (!q) throw new Error('Could not load a question.');
@@ -278,6 +282,7 @@ export async function createTrivia({ chat, questions, onChange, now = Date.now }
   function publicState() {
     const showAnswer = ['reveal', 'leaderboard', 'finished'].includes(game.phase);
     return {
+      lang: lang?.get() ?? 'en',
       phase: game.phase,
       round: game.round,
       rounds: settings.rounds,
@@ -330,10 +335,17 @@ export async function createTrivia({ chat, questions, onChange, now = Date.now }
     updateSettings(patch) {
       const before = settings;
       settings = clampSettings({ ...settings, ...patch });
-      if (before.category !== settings.category || before.difficulty !== settings.difficulty) queue = []; // re-filter
+      if (before.category !== settings.category || before.difficulty !== settings.difficulty) dropQueue(); // re-filter
       save();
       emit();
       return settings;
+    },
+    /** The game language changed: queued questions are in the old one, and category ids differ per language. */
+    languageChanged() {
+      dropQueue();
+      if (settings.category) { settings = { ...settings, category: 0 }; save(); }
+      refill().catch(() => {});
+      emit();
     },
     /** For simulated test players only; never sent to the overlay before the reveal. */
     currentCorrect: () => game.question?.correct ?? 0,

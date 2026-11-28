@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RARITY } from '../cards';
-import { gameApi, serverNow, useBoss, useCards, useFirst, useTrivia, type TriviaSettings, type TriviaState } from '../games';
+import { gameApi, serverNow, useBoss, useCards, useFirst, useTrivia, type GameLang, type TriviaSettings, type TriviaState } from '../games';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, getState, useStore } from '../store';
 import type { Layer, Scene } from '../types';
@@ -108,7 +108,8 @@ const PHASE: Record<TriviaState['phase'], string> = {
 
 function TriviaSettingsForm({ s }: { s: TriviaSettings }) {
   const [cats, setCats] = useState<{ id: number; name: string }[]>([]);
-  useEffect(() => { gameApi('games/trivia/categories', 'GET').then(setCats).catch(() => {}); }, []);
+  const [lang] = useGameLang();
+  useEffect(() => { gameApi('games/trivia/categories', 'GET').then(setCats).catch(() => {}); }, [lang]); // each language has its own list
   const set = (patch: Partial<TriviaSettings>) => gameApi('games/trivia/settings', 'PUT', patch).catch((e) => toast(e.message, 'bad'));
   const num = (key: keyof TriviaSettings, label: string, min: number, max: number, hint?: string) => (
     <Field label={label} hint={hint}>
@@ -142,7 +143,7 @@ function TriviaSettingsForm({ s }: { s: TriviaSettings }) {
         </div>
         <div className="opt-row"><span>Hold each question until someone answers</span><Switch on={s.waitForAnswer} onChange={(waitForAnswer) => set({ waitForAnswer })} label="Hold each question" /></div>
         {s.waitForAnswer && num('lastCallSeconds', 'Last call after the first answer (s)', 3, 60)}
-        <p className="field-h">Questions come from the Open Trivia Database.</p>
+        <p className="field-h">{lang === 'ar' ? 'Arabic questions come from vStream\'s own question bank.' : 'Questions come from the Open Trivia Database.'}</p>
       </div>
     </details>
   );
@@ -364,6 +365,29 @@ function BossPanel() {
   );
 }
 
+/* ---------- language ---------- */
+
+/** The games' language: what viewers see on stream and what the games understand in chat. */
+export function useGameLang() {
+  const lang: GameLang = useTrivia()?.lang ?? 'en';
+  const set = (l: GameLang) => {
+    if (l === lang) return;
+    gameApi('games/language', 'PUT', { lang: l })
+      .then(() => toast(l === 'ar' ? 'Games are now in Arabic' : 'Games are now in English'))
+      .catch((e) => toast(e.message, 'bad'));
+  };
+  return [lang, set] as const;
+}
+export function GameLanguage({ hint = true }: { hint?: boolean }) {
+  const [lang, set] = useGameLang();
+  return (
+    <div className="opt-row">
+      <span title="What viewers see on stream (questions, bosses, cards, the host bot) and what the games understand in chat">Game language{hint && <span className="muted small"> · for viewers</span>}</span>
+      <Seg size="sm" value={lang} label="Game language" onChange={set} options={[['en', 'English'], ['ar', 'العربية']]} />
+    </div>
+  );
+}
+
 /* ---------- the list ---------- */
 
 /** Which games are running right now, with a one-line status each. */
@@ -449,6 +473,7 @@ export function GamesPanel() {
   const running = GAMES.filter((g) => on[g.id]);
   return (
     <div className="games-hub">
+      <GameLanguage />
       {running.length > 0 && (
         <>
           <div className="sub-head"><span className="label">Now playing</span></div>

@@ -8,15 +8,21 @@
  *   - letter + text:       "B Madeira", "b - madeira"; if they disagree the
  *                          text wins ("a madeira" — "a" is often just the article)
  * Anything else (chatter) returns null and doesn't use up the viewer's answer.
+ *
+ * Arabic works the same way: the letters أ ب ج د ("ا", "الجواب ب", "جججج"), the
+ * answer text with or without diacritics, hamza or "ال" ("قاهره" for "القاهرة"),
+ * and Latin letters still count too.
  */
+import { AR_LETTERS, dropArticle, foldArabic } from './arabic.mjs';
 
 const LETTERS = ['a', 'b', 'c', 'd'];
-const STOP = new Set(['s', 'the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'at', 'to', 'is', 'it', 'its', 'i', 'think', 'my', 'answer', 'option', 'choice', 'guess', 'final', 'pretty', 'sure', 'maybe', 'probably', 'definitely', 'this', 'that', 'one', 'be', 'by', 'for', 'with', 'was', 'are', 'de', 'la', 'el', 'le']);
+const STOP = new Set(['s', 'the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'at', 'to', 'is', 'it', 'its', 'i', 'think', 'my', 'answer', 'option', 'choice', 'guess', 'final', 'pretty', 'sure', 'maybe', 'probably', 'definitely', 'this', 'that', 'one', 'be', 'by', 'for', 'with', 'was', 'are', 'de', 'la', 'el', 'le',
+  // Arabic (folded: no hamza, ه for ة)
+  'في', 'من', 'على', 'عن', 'الي', 'او', 'و', 'هو', 'هي', 'ان', 'انه', 'انها', 'هذا', 'هذه', 'الجواب', 'جواب', 'جوابي', 'الاجابه', 'اجابه', 'اجابتي', 'اعتقد', 'اظن', 'يمكن', 'ربما', 'اكيد', 'متاكد', 'اكيده', 'الخيار', 'خيار']);
 
 /** Lowercase, strip accents/emoji/punctuation, collapse spaces. */
 export function normalize(s) {
-  return String(s)
-    .normalize('NFKD')
+  return foldArabic(s)
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
@@ -26,7 +32,7 @@ export function normalize(s) {
 }
 
 const tokens = (s) => normalize(s).split(' ').filter(Boolean);
-const meaningful = (toks) => toks.filter((t) => !STOP.has(t));
+const meaningful = (toks) => toks.filter((t) => !STOP.has(t)).map(dropArticle);
 
 /** Edit distance counting a swap of two neighbouring letters as one typo ("madiera"). */
 function distance(a, b, cap = 3) {
@@ -96,17 +102,20 @@ function textScore(msgToks, option) {
 export function matchAnswer(text, options) {
   const toks = tokens(text);
   if (!toks.length || toks.length > 12) return null; // long messages are chat, not answers
-  // A letter typed again and again for emphasis: "bbb", "CCCC".
+  // A letter typed again and again for emphasis: "bbb", "CCCC", "ببب".
   if (toks.length === 1 && /^([abcd])\1{1,7}$/.test(toks[0])) return { choice: LETTERS.indexOf(toks[0][0]), how: 'letter' };
+  if (toks.length === 1 && /^([ابجد])\1{1,7}$/.test(toks[0])) return { choice: AR_LETTERS.indexOf(toks[0][0]), how: 'letter' };
 
   // Letter: alone, or after a lead-in ("answer b", "its c"), optionally followed by text.
   let letter = -1;
   let rest = toks;
-  const lead = ['answer', 'option', 'choice', 'its', 'it', 's', 'is', 'i', 'think', 'guess', 'final', 'my', 'the', 'thats', 'that', 'go', 'with'];
+  const lead = ['answer', 'option', 'choice', 'its', 'it', 's', 'is', 'i', 'think', 'guess', 'final', 'my', 'the', 'thats', 'that', 'go', 'with',
+    'الجواب', 'جواب', 'جوابي', 'الاجابه', 'اجابه', 'اجابتي', 'اعتقد', 'اظن', 'هو', 'هي', 'الخيار', 'خيار', 'حرف', 'رقم'];
   let k = 0;
   while (k < toks.length - 1 && lead.includes(toks[k])) k++;
-  if (LETTERS.includes(toks[k])) {
-    letter = LETTERS.indexOf(toks[k]);
+  const li = LETTERS.includes(toks[k]) ? LETTERS.indexOf(toks[k]) : AR_LETTERS.indexOf(toks[k]);
+  if (li >= 0) {
+    letter = li;
     rest = toks.slice(k + 1);
   }
   if (letter >= 0 && !rest.length) return { choice: letter, how: 'letter' };

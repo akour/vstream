@@ -9,7 +9,7 @@ import { BUSY_STATES, outputPerf, startOutput, stopOutput, useOutputStatus } fro
 import { actions, useStore } from '../store';
 import { Field, Icon, Kpi, Seg, Sheet, Switch, closeSheet, fmtNum, local, openSheet, setLocal, timecode, useLocal, useNow, useSheet, type IconName } from './kit';
 import { micChoice, micDeviceId, saveSettings, setMicChoice, useSettings, type Settings } from './settings';
-import { GAMES, startGame, useGameActivity, type GameId } from './Games';
+import { GAMES, GameLanguage, startGame, useGameActivity, type GameId } from './Games';
 import { TiktokChat } from './Tiktok';
 import { FacebookChat } from './Facebook';
 
@@ -225,6 +225,7 @@ function GoLiveSheet() {
           <option value="">No game</option>
           {GAMES.filter((g) => g.id !== 'cards').map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select></div>
+      <GameLanguage hint={false} />
       <div className="opt-row"><span>Fan Cards machine on</span><Switch on={machine} onChange={setMachine} label="Fan Cards machine" /></div>
       <ul className="checks" aria-label="Before you go live">
         {checks.map((c, i) => (

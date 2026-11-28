@@ -1,4 +1,5 @@
 import { readJson, writeJson } from '../storage.mjs';
+import { foldArabic } from './arabic.mjs';
 
 /**
  * Fan Cards: a card machine on stream that prints a trading card of each
@@ -30,6 +31,16 @@ const TITLES = [
   'Chaos Agent', 'Peace Keeper', 'Caffeine Powered', 'Opening Song Skipper', 'Training Arc Veteran',
   'Rival Energy', 'Tsundere (Probably)', 'Mysterious Transfer Student', 'Gacha Addict', 'Button Masher', 'Backseat Gamer',
 ];
+/** The same spirit in Arabic: gaming, anime and chat culture. */
+const TITLES_AR = [
+  'متابع صامت', 'غول الشات', 'الشخصية الرئيسية', 'عاشق المهمات الجانبية', 'الزعيم الأخير', 'أوتاكو معتمد',
+  'صاحب درع الحبكة', 'سبيد رنر', 'ملك الإيموجي', 'بومة الليل', 'تاجر الحماس', 'ناجٍ من حلقات الحشو',
+  'مرشح للإيسيكاي', 'مشرف بدون راتب', 'غول السناكات', 'خبير الأجواء', 'صياد الغنائم', 'خبير الرامن',
+  'ناجٍ من اللاغ', 'أسطورة المحاولة الأولى', 'محقق الشبهات', 'ناقل الأخبار', 'سيد الميمز', 'صانع الكليبات',
+  'بطل القيلولة', 'الزعيم المخفي', 'ملك العودة', 'تميمة الحظ', 'العقل المجري', 'قرصان البكسل',
+  'عميل الفوضى', 'حارس السلام', 'يعمل بالقهوة', 'متخطي أغنية البداية', 'محارب مراحل التدريب', 'طاقة المنافس',
+  'تسونديري (غالبًا)', 'الطالب المنتقل الغامض', 'مدمن الغاتشا', 'ضاغط الأزرار', 'لاعب المقعد الخلفي', 'ملك الشاهي',
+];
 const STATS = ['AURA', 'LUCK', 'HYPE'];
 
 export const DEFAULT_SETTINGS = {
@@ -51,7 +62,7 @@ function rollRarity(rand) {
   return RARITIES[0];
 }
 
-export function makeCard({ no, name, authorId, photo, role }, rand = Math.random) {
+export function makeCard({ no, name, authorId, photo, role }, rand = Math.random, lang = 'en') {
   const r = rollRarity(rand);
   const stats = Object.fromEntries(STATS.map((k) => [k, r.id === 'mythic' ? 99 : Math.min(99, r.min + Math.floor(rand() * (100 - r.min)))]));
   return {
@@ -61,16 +72,19 @@ export function makeCard({ no, name, authorId, photo, role }, rand = Math.random
     photo: photo || '',
     role: role || '', // host / mod / member: a special frame
     rarity: r.id,
-    title: TITLES[Math.floor(rand() * TITLES.length)],
+    title: (lang === 'ar' ? TITLES_AR : TITLES)[Math.floor(rand() * (lang === 'ar' ? TITLES_AR : TITLES).length)],
     stats,
     at: Date.now(),
   };
 }
 
 export const WANTS_CARD = /^\s*!?\s*(?:card|cards|new card|my card)\s*[!?.]*\s*$/i;
+/** "card" in Arabic chat: كرت، كارت، بطاقة (my / new), any spelling. */
+const WANTS_CARD_AR = /^\s*!?\s*(?:كرت|كارت|بطاقه|كرتي|كارتي|بطاقتي|كرت جديد|كارت جديد|بطاقه جديده)\s*[!?؟.]*\s*$/;
+export const wantsCard = (text) => WANTS_CARD.test(text) || WANTS_CARD_AR.test(foldArabic(text));
 const RANK = Object.fromEntries(RARITIES.map((r, i) => [r.id, i]));
 
-export async function createCards({ chat, onChange, now = Date.now }) {
+export async function createCards({ chat, lang, onChange, now = Date.now }) {
   const saved = await readJson(FILE, {});
   let settings = clampSettings({ ...DEFAULT_SETTINGS, ...saved.settings });
   let running = !!saved.running;
@@ -99,7 +113,7 @@ export async function createCards({ chat, onChange, now = Date.now }) {
       return;
     }
     count += 1;
-    const card = makeCard({ ...next, no: count });
+    const card = makeCard({ ...next, no: count }, Math.random, lang?.get());
     collection.push(card);
     if (collection.length > 300) collection = collection.slice(-300);
     // A long line prints faster (never under 3.5 s a card).
@@ -125,7 +139,7 @@ export async function createCards({ chat, onChange, now = Date.now }) {
     if (!running) return;
     const had = lastCard.get(msg.authorId);
     const first = had === undefined;
-    const asked = WANTS_CARD.test(msg.text) && now() - had >= settings.cooldownMinutes * 60_000;
+    const asked = wantsCard(msg.text) && now() - had >= settings.cooldownMinutes * 60_000;
     if (first || asked) request({ authorId: msg.authorId, name: msg.author, photo: msg.photo, role: msg.role });
   });
 
@@ -135,6 +149,7 @@ export async function createCards({ chat, onChange, now = Date.now }) {
 
   function state() {
     return {
+      lang: lang?.get() === 'ar' ? 'ar' : 'en',
       running,
       serverNow: now(),
       current,

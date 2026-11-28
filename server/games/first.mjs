@@ -1,5 +1,6 @@
 import { readJson, writeJson } from '../storage.mjs';
-import { PACKS, QUESTIONS } from './first-questions.mjs';
+import { PACKS, PACKS_AR, QUESTIONS } from './first-questions.mjs';
+import { foldArabic } from './arabic.mjs';
 
 /**
  * "Which Came First?": two things side by side (Sharks vs Dinosaurs), chat votes
@@ -38,16 +39,21 @@ function clampSettings(s) {
   };
 }
 
-const norm = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+const norm = (t) => foldArabic(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 
-/** '1'/'a'/first name → 'a', '2'/'b'/second name → 'b', anything else → null. */
+/**
+ * '1'/'a'/first name → 'a', '2'/'b'/second name → 'b', anything else → null.
+ * Arabic too: "١", "الاول", "واحد", "يمين" (the first one sits on the right when the
+ * overlay is in Arabic) → 'a'; "٢", "الثاني", "اثنين", "يسار" → 'b'; either name in either language.
+ */
 export function readVote(text, q) {
   const t = norm(text);
   if (!t) return null;
-  if (/^(1|a|one|first|left)$/.test(t)) return 'a';
-  if (/^(2|b|two|second|right)$/.test(t)) return 'b';
-  const an = norm(q.a.name), bn = norm(q.b.name);
-  const hasA = t === an || (an.length > 3 && t.includes(an)), hasB = t === bn || (bn.length > 3 && t.includes(bn));
+  if (/^(1|a|one|first|left|ا|اول|الاول|الاولي|واحد|يمين|اليمين)$/.test(t)) return 'a';
+  if (/^(2|b|two|second|right|ب|ثاني|الثاني|الثانيه|تاني|اثنين|اتنين|يسار|اليسار|شمال)$/.test(t)) return 'b';
+  const names = (side) => [q[side].name, q.ar?.[side]?.name].filter(Boolean).map(norm);
+  const has = (side) => names(side).some((n) => t === n || (n.length > 3 && t.includes(n)));
+  const hasA = has('a'), hasB = has('b');
   if (hasA && !hasB) return 'a';
   if (hasB && !hasA) return 'b';
   return null;
@@ -61,7 +67,7 @@ function shuffle(a) {
   return a;
 }
 
-export async function createFirst({ chat, onChange, now = Date.now }) {
+export async function createFirst({ chat, lang, onChange, now = Date.now }) {
   const saved = await readJson(FILE, {});
   let settings = clampSettings({ ...DEFAULT_SETTINGS, ...saved.settings });
   /** authorId -> { name, photo, points, correct, played, streak, best } */
@@ -184,7 +190,10 @@ export async function createFirst({ chat, onChange, now = Date.now }) {
   function state() {
     const q = game.q;
     const showAnswer = game.phase === 'reveal' || game.phase === 'leaderboard';
+    const ar = lang?.get() === 'ar';
+    const side = (k) => (ar && q.ar ? { ...q[k], ...q.ar[k] } : q[k]); // Arabic name and date, same emoji
     return {
+      lang: ar ? 'ar' : 'en',
       phase: game.phase,
       round: game.round,
       serverNow: now(),
@@ -193,10 +202,10 @@ export async function createFirst({ chat, onChange, now = Date.now }) {
       phaseEndsAt: game.phaseEndsAt,
       roundSeconds: settings.roundSeconds,
       question: q && {
-        a: { name: q.a.name, emoji: q.a.emoji, ...(showAnswer ? { when: q.a.when } : {}) },
-        b: { name: q.b.name, emoji: q.b.emoji, ...(showAnswer ? { when: q.b.when } : {}) },
-        pack: PACKS[q.pack],
-        ...(showAnswer ? { first: q.first, fact: q.fact } : {}),
+        a: { name: side('a').name, emoji: q.a.emoji, ...(showAnswer ? { when: side('a').when } : {}) },
+        b: { name: side('b').name, emoji: q.b.emoji, ...(showAnswer ? { when: side('b').when } : {}) },
+        pack: (ar ? PACKS_AR : PACKS)[q.pack],
+        ...(showAnswer ? { first: q.first, fact: ar && q.ar ? q.ar.fact : q.fact } : {}),
       },
       votes: tally(),
       voters: game.votes.size,

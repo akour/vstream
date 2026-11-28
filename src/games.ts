@@ -18,7 +18,10 @@ export interface TriviaSettings {
   lastCallSeconds: number;
 }
 export interface LeaderRow { name: string; points: number; correct: number; answered: number; streak: number }
+export type GameLang = 'en' | 'ar';
 export interface TriviaState {
+  /** The games' language (all games share it). */
+  lang?: GameLang;
   phase: 'idle' | 'loading' | 'question' | 'checking' | 'waiting' | 'reveal' | 'leaderboard' | 'finished';
   round: number;
   rounds: number;
@@ -85,6 +88,7 @@ export interface BotState { settings: { enabled: boolean; name: string; quietSec
 
 export interface FirstSide { name: string; emoji: string; when?: string }
 export interface FirstState {
+  lang?: GameLang;
   phase: 'idle' | 'question' | 'reveal' | 'leaderboard';
   round: number;
   serverNow: number;
@@ -102,6 +106,7 @@ export interface FirstState {
   testPlayers: number;
 }
 export interface BossState {
+  lang?: GameLang;
   phase: 'idle' | 'intro' | 'fight' | 'overtime' | 'defeated' | 'escaped' | 'leaderboard';
   level: number;
   serverNow: number;

@@ -11,6 +11,15 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.24.0 — Arabic games (2026-11-28)
+
+- **Game language: English or العربية.** One switch (Games tab, or Go live) for every game. English stays the default. The studio itself stays in English.
+- **On stream in Arabic.** Trivia, Which Came First? and Boss Raid overlays read right to left, with أ ب ج د for the answers. The bundled Cairo font (open license) means Arabic never depends on the machine's fonts. Fan Cards print Arabic titles, rarities and stats, mirrored.
+- **Arabic trivia questions.** Trivia uses its own bank of 134 checked questions (Open Trivia DB is English only), in 8 categories: geography, the Arab world, science, history, sports, tech and games, anime and general knowledge. Questions don't repeat until the bank runs out.
+- **Arabic everywhere else.** Which Came First? pairs and facts are in Arabic, plus a new "Arab world" topic (in both languages). Bosses have Arabic names and weak spot words, the host bot speaks Arabic (and answers !العاب), and test viewers chat and answer in Arabic.
+- **Chat understands Arabic however it's typed:** أ / ا / ب / "الجواب ج" / "ددد", the answer with or without hamza, ة or "ال", ١٢٣ digits, votes like "الأول" / "٢", Arabic weak spot words ("النار", "بالنار"), and "كرت" / "بطاقة" for a card. Latin letters and English names still count too.
+- Arabic chat messages, text layers and "Show on stream" highlights read right to left too.
+
 ## 0.23.0 — Look and feel pass (2026-11-27)
 
 A full UX review of every screen (desktop, narrow, phone, light and dark, idle and live), and fixes for what it found.

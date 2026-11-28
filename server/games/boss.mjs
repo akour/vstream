@@ -1,4 +1,5 @@
 import { readJson, writeJson } from '../storage.mjs';
+import { foldArabic } from './arabic.mjs';
 
 /**
  * Boss Raid: a big boss appears on stream and the whole chat fights it.
@@ -19,17 +20,18 @@ import { readJson, writeJson } from '../storage.mjs';
 
 const FILE = 'boss.json';
 
+/** `ar`: the boss's Arabic name and weak spot words (short, everyday words, easy to type). */
 export const BOSSES = [
-  { name: 'Ember Wyrm', emoji: '🐉', color: '#ff6a3d', words: ['FIRE', 'CLAW', 'SCALE'] },
-  { name: 'Deep Kraken', emoji: '🐙', color: '#a855f7', words: ['INK', 'TIDE', 'ANCHOR'] },
-  { name: 'Glitch Lord', emoji: '👾', color: '#22d3ee', words: ['BUG', 'PIXEL', 'REBOOT'] },
-  { name: 'Frost Mammoth', emoji: '🦣', color: '#7dd3fc', words: ['ICE', 'TUSK', 'SNOW'] },
-  { name: 'Spore Titan', emoji: '🍄', color: '#f43f5e', words: ['SPORE', 'ROOT', 'CAP'] },
-  { name: 'Mecha Prime', emoji: '🤖', color: '#94a3b8', words: ['BOLT', 'GEAR', 'LASER'] },
-  { name: 'Phantom King', emoji: '👻', color: '#c4b5fd', words: ['BOO', 'LIGHT', 'SALT'] },
-  { name: 'Megalodon', emoji: '🦈', color: '#38bdf8', words: ['BITE', 'FIN', 'WAVE'] },
-  { name: 'Cactus Giant', emoji: '🌵', color: '#4ade80', words: ['SPIKE', 'SAND', 'BLOOM'] },
-  { name: 'Lava Golem', emoji: '🌋', color: '#fb923c', words: ['ROCK', 'MAGMA', 'ASH'] },
+  { name: 'Ember Wyrm', emoji: '🐉', color: '#ff6a3d', words: ['FIRE', 'CLAW', 'SCALE'], ar: { name: 'تنين الجمر', words: ['نار', 'مخلب', 'جمر'] } },
+  { name: 'Deep Kraken', emoji: '🐙', color: '#a855f7', words: ['INK', 'TIDE', 'ANCHOR'], ar: { name: 'كراكن الأعماق', words: ['حبر', 'مد', 'مرساة'] } },
+  { name: 'Glitch Lord', emoji: '👾', color: '#22d3ee', words: ['BUG', 'PIXEL', 'REBOOT'], ar: { name: 'سيد الخلل', words: ['خلل', 'بكسل', 'فيروس'] } },
+  { name: 'Frost Mammoth', emoji: '🦣', color: '#7dd3fc', words: ['ICE', 'TUSK', 'SNOW'], ar: { name: 'ماموث الصقيع', words: ['جليد', 'ناب', 'ثلج'] } },
+  { name: 'Spore Titan', emoji: '🍄', color: '#f43f5e', words: ['SPORE', 'ROOT', 'CAP'], ar: { name: 'عملاق الفطر', words: ['فطر', 'جذر', 'بذور'] } },
+  { name: 'Mecha Prime', emoji: '🤖', color: '#94a3b8', words: ['BOLT', 'GEAR', 'LASER'], ar: { name: 'الروبوت الأعظم', words: ['برغي', 'ترس', 'ليزر'] } },
+  { name: 'Phantom King', emoji: '👻', color: '#c4b5fd', words: ['BOO', 'LIGHT', 'SALT'], ar: { name: 'ملك الأشباح', words: ['بخ', 'نور', 'ملح'] } },
+  { name: 'Megalodon', emoji: '🦈', color: '#38bdf8', words: ['BITE', 'FIN', 'WAVE'], ar: { name: 'ميغالودون', words: ['عضة', 'زعنفة', 'موجة'] } },
+  { name: 'Cactus Giant', emoji: '🌵', color: '#4ade80', words: ['SPIKE', 'SAND', 'BLOOM'], ar: { name: 'عملاق الصبار', words: ['شوك', 'رمل', 'زهرة'] } },
+  { name: 'Lava Golem', emoji: '🌋', color: '#fb923c', words: ['ROCK', 'MAGMA', 'ASH'], ar: { name: 'غولم الحمم', words: ['صخر', 'حمم', 'رماد'] } },
 ];
 
 export const DIFFICULTY = { easy: 160, normal: 260, hard: 420 }; // health per recent chatter
@@ -61,10 +63,15 @@ const MIN_FIGHTERS = 3;
 const LAST_HIT_BONUS = 150;
 const MVP_BONUS = 100;
 
-/** True when the message names the weak spot word (as a word, any case). */
+/**
+ * True when the message names the weak spot word (as a word, any case). Arabic:
+ * any spelling (hamza, ة/ه, diacritics), also with "ال", "و" or "ب" in front ("النار", "بالنار").
+ */
 export function hitsWeakSpot(text, word) {
   if (!word) return false;
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${word}([^\\p{L}\\p{N}]|$)`, 'iu').test(String(text || ''));
+  const w = foldArabic(word).toLowerCase();
+  const words = foldArabic(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return words.some((t) => t === w || (/^\p{Script=Arabic}/u.test(w) && /^(ال|و|ب|ف|وال|بال|فال)$/.test(t.slice(0, t.length - w.length)) && t.endsWith(w)));
 }
 
 /** One attack: 8–16, crits (8%) ×2.5, the weak spot ×3. */
@@ -86,7 +93,7 @@ export function bossHp(fighters, level, settings) {
   return Math.max(300, Math.max(MIN_FIGHTERS, fighters) * hpPerFighter(level, settings));
 }
 
-export async function createBoss({ chat, onChange, now = Date.now }) {
+export async function createBoss({ chat, lang, onChange, now = Date.now }) {
   const saved = await readJson(FILE, {});
   let settings = clampSettings({ ...DEFAULT_SETTINGS, ...saved.settings });
   /** authorId -> { name, photo, points, damage, kills, lastHits } */
@@ -235,8 +242,8 @@ export async function createBoss({ chat, onChange, now = Date.now }) {
     f.lastAt = at;
     f.name = msg.author;
     f.photo = msg.photo || f.photo;
-    const word = game.boss.words[stage()];
-    const weak = hitsWeakSpot(msg.text, word);
+    // The word on screen, in either language: viewers may type the other one.
+    const weak = hitsWeakSpot(msg.text, game.boss.words[stage()]) || hitsWeakSpot(msg.text, game.boss.ar?.words[stage()]);
     const { dmg, crit } = rollDamage(weak);
     const dealt = Math.min(dmg, game.hp);
     f.dmg += dealt;
@@ -269,15 +276,17 @@ export async function createBoss({ chat, onChange, now = Date.now }) {
   function state() {
     const top = [...game.fighters.values()].sort((a, b) => b.dmg - a.dmg).slice(0, 3).map(({ name, photo, dmg }) => ({ name, photo, dmg }));
     const s = game.boss ? stage() : 0;
+    const ar = lang?.get() === 'ar' && game.boss?.ar;
     return {
+      lang: lang?.get() === 'ar' ? 'ar' : 'en',
       phase: game.phase,
       level: game.level,
       serverNow: now(),
-      boss: game.boss && { name: game.boss.name, emoji: game.boss.emoji, color: game.boss.color },
+      boss: game.boss && { name: ar ? game.boss.ar.name : game.boss.name, emoji: game.boss.emoji, color: game.boss.color },
       hp: game.hp,
       maxHp: game.maxHp,
       stage: s,
-      weak: game.boss ? game.boss.words[s] : '',
+      weak: game.boss ? (ar ? game.boss.ar.words[s] : game.boss.words[s]) : '',
       startedAt: game.startedAt,
       endsAt: game.endsAt,
       phaseEndsAt: game.phaseEndsAt,
@@ -329,6 +338,6 @@ export async function createBoss({ chat, onChange, now = Date.now }) {
       return settings;
     },
     /** For the test players: the weak spot word right now. */
-    weakWord: () => (game.boss && (game.phase === 'fight' || game.phase === 'overtime') ? game.boss.words[stage()] : null),
+    weakWord: () => (game.boss && (game.phase === 'fight' || game.phase === 'overtime') ? (lang?.get() === 'ar' && game.boss.ar ? game.boss.ar.words : game.boss.words)[stage()] : null),
   };
 }
