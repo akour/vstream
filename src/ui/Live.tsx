@@ -75,6 +75,16 @@ function ChatPanel() {
   const [stick, setStick] = useState(true);
   const [text, setText] = useState('');
   useEffect(() => { const el = listRef.current; if (el && stick) el.scrollTop = el.scrollHeight; }, [log, stick]);
+  // The list gets shorter (the phone keyboard opens): stay on the newest message.
+  const stickRef = useRef(stick);
+  stickRef.current = stick;
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { if (stickRef.current) el.scrollTop = el.scrollHeight; });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const onScroll = () => { const el = listRef.current!; setStick(el.scrollHeight - el.scrollTop - el.clientHeight < 40); };
   const show = (m: ChatMsg) => gameApi('chat/highlight', 'POST', { id: m.id, author: m.author, text: m.text, role: m.role }).then(() => toast(`Showing ${m.author}'s message on stream`)).catch((e) => toast(e.message, 'bad'));
   const send = (e: React.FormEvent) => {
@@ -103,8 +113,9 @@ function ChatPanel() {
       </div>
       {!stick && <button className="jump" onClick={() => setStick(true)}>New messages<Icon n="down" s={14} /></button>}
       <form className="composer" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Test message: only games see it" maxLength={200} autoComplete="off" aria-label="Test chat message" />
-        <button className="btn sm primary" disabled={!text.trim()}>Send</button>
+        <input value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setStick(true)} placeholder="Test message: only games see it" maxLength={200} autoComplete="off" aria-label="Test chat message" />
+        {/* Keep the focus (and the phone keyboard) on the input: otherwise the keyboard closes on touch, the layout jumps and the tap misses. */}
+        <button className="btn sm primary" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>Send</button>
       </form>
     </div>
   );

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The vStream mark: a vertical screen with the live dot. Full-bleed background, so it also works as a maskable icon. -->
+  <rect width="512" height="512" fill="#0B0C0F"/>
+  <rect x="181" y="121" width="150" height="270" rx="34" fill="none" stroke="#F1F1EE" stroke-width="24"/>
+  <circle cx="256" cy="166" r="17" fill="#FF3B30"/>
+</svg>

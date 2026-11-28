@@ -146,6 +146,11 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     ws.on('error', () => {});
   }
 
+  // One microphone goes into the stream: the window that started it (or, once that one is
+  // gone or quiet, the first that sends). Two windows sending at once (laptop + phone)
+  // would interleave in one audio queue and garble the stream.
+  let micOwner = null;
+  let micOwnerAt = 0;
   function attachControl(ws) {
     controls.add(ws);
     sendJson(ws, { type: 'engine', ...info });
@@ -161,6 +166,10 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
         return;
       }
       if (isBinary) {
+        const now = Date.now();
+        if (micOwner && micOwner !== ws && controls.has(micOwner) && now - micOwnerAt < 2000) return; // someone else's mic is on
+        micOwner = ws;
+        micOwnerAt = now;
         if (engineWs.bufferedAmount < 1024 * 1024) engineWs.send(data, { binary: true }); // the mic
         return;
       }
@@ -170,12 +179,14 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
         return sendWatchers();
       }
       if (!/^\{"type":"(state|start|stop|cmd)"/.test(text)) return;
+      if (text.startsWith('{"type":"start"')) { micOwner = ws; micOwnerAt = Date.now(); }
       engineWs.send(text);
       if (text.startsWith('{"type":"stop"')) onStopRequested?.();
     });
     ws.on('close', () => {
       controls.delete(ws);
       visible.delete(ws);
+      if (micOwner === ws) micOwner = null;
       sendWatchers();
     });
     ws.on('error', () => {});

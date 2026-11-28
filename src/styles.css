@@ -295,6 +295,9 @@ details.more[open] summary { margin-bottom: 12px; }
   .h { width: 22px; height: 22px; }
   .h-nw { left: -11px; top: -11px; } .h-n { left: calc(50% - 11px); top: -11px; } .h-ne { right: -11px; top: -11px; } .h-e { right: -11px; top: calc(50% - 11px); }
   .h-se { right: -11px; bottom: -11px; } .h-s { left: calc(50% - 11px); bottom: -11px; } .h-sw { left: -11px; bottom: -11px; } .h-w { left: -11px; top: calc(50% - 11px); }
+  /* A thin layer (a line of text on a phone stage): the finger-sized edge handles would cover all of it, so
+     a drag would resize instead of move. Keep the corners for resizing; the middle moves. */
+  .sel.thin-y .h-n, .sel.thin-y .h-s, .sel.thin-x .h-e, .sel.thin-x .h-w { display: none; }
 }
 .guide { position: absolute; pointer-events: none; background: var(--info); z-index: 4; }
 .guide.v { top: 0; bottom: 0; width: 1px; } .guide.hz { left: 0; right: 0; height: 1px; }
@@ -447,6 +450,7 @@ body.dragging-layer, body.dragging-layer * { cursor: grabbing !important; user-s
 .sheet-head h2 { font-family: var(--f-display); font-stretch: 66%; font-size: 32px; font-weight: 800; text-transform: uppercase; line-height: .92; }
 .sheet-head p { margin-top: 4px; font-size: 13px; }
 .sheet-body { padding: 6px 20px 18px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
+.sheet-body > * { flex-shrink: 0; } /* long sheets scroll; a part must never squash itself (the checklist clips its own overflow) */
 .sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
 .sheet-foot .hint { margin-right: auto; font-size: 12.5px; color: var(--text-3); max-width: 36ch; }
 .checks { list-style: none; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); }
@@ -560,6 +564,8 @@ a.btn { text-decoration: none; }
 .m-nav { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 .m-nav button { height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text-3); position: relative; }
 .m-nav button[aria-current=page] { color: var(--cue-text); }
+.m-nav.kb { display: none; } /* typing: the keyboard needs the room */
+.m-app.kb .m-stage, .m-app.kb .mini-air, .m-app.kb .chat-source { display: none; }
 .m-nav .badge { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--tally); color: var(--on-tally); font: 700 9.5px/16px var(--f-mono); }
 /* Games tab: the list, the "now playing" bar and a game's own page */
 .games-hub { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
@@ -610,7 +616,8 @@ a.btn { text-decoration: none; }
   .two { grid-template-columns: 1fr; }
   .toasts { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
   .m-top .engine { display: inline-flex; }
-  .add-menu { right: -8px; width: min(320px, calc(100vw - 32px)); }
+  /* Phones: the Add menu sits above the tab bar, full width, instead of running under it. */
+  .add-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(72svh, 640px); z-index: 50; }
 }
 @media (max-width: 420px) { .k3, .grid4 { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } }
 

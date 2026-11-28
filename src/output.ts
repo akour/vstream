@@ -279,7 +279,9 @@ export async function startOutput({ micDeviceId, quality = 1280 }: { micDeviceId
 /** On opening vStream: if a stream is running, rejoin it. */
 export async function rejoinIfLive(opts: { micDeviceId: string | null; quality: number }) {
   if (isControl()) {
-    controlMic = opts.micDeviceId;
+    // Only the device that started the stream sends its microphone (after a reload too);
+    // opening the studio on a phone mid-stream must not add the phone's mic.
+    controlMic = micOwner() ? opts.micDeviceId : null;
     return;
   }
   if (session) return;
@@ -322,6 +324,10 @@ export function stopOutput() {
 
 let controlMic: string | null = null;
 let controlWired = false;
+let engineState: OutputStatus['state'] | null = null; // as last reported by the engine
+const MIC_OWNER = 'vss.micOwner'; // this device started the running stream: its mic is the stream's
+const micOwner = () => { try { return localStorage.getItem(MIC_OWNER) === '1'; } catch { return false; } };
+const setMicOwner = (on: boolean) => { try { if (on) localStorage.setItem(MIC_OWNER, '1'); else localStorage.removeItem(MIC_OWNER); } catch { /* per-window only */ } };
 
 async function syncMic() {
   if (BUSY_STATES.includes(status.state) && status.state !== 'stopping' && controlMic !== null) {
@@ -336,14 +342,20 @@ export function wireControlOutput() {
   controlWired = true;
   onControl((msg) => {
     if (msg.type !== 'status') return;
+    const was = engineState;
+    const now: OutputStatus['state'] = msg.status.state;
+    engineState = now;
     set({ ...msg.status, rejoining: false });
+    // The engine went from streaming to not: the stream is over, nobody's mic is wanted until the next start.
+    if (was && BUSY_STATES.includes(was) && !BUSY_STATES.includes(now)) { setMicOwner(false); controlMic = null; }
     void syncMic();
   });
 }
 
 async function controlStart(micDeviceId: string | null, quality: number, resume: boolean) {
-  controlMic = micDeviceId;
   if (resume) return;
+  controlMic = micDeviceId;
+  setMicOwner(micDeviceId !== null);
   if (micDeviceId !== null) {
     const err = await startMicSender(micDeviceId); // ask for the mic now (and show a clear error), not after going live
     if (err) return set({ state: 'failed', error: err });

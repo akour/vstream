@@ -107,7 +107,7 @@ export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
         {guides.x !== null && <div className="guide v" style={{ left: guides.x * scale }} />}
         {guides.y !== null && <div className="guide hz" style={{ top: guides.y * scale }} />}
         {selected && selected.visible && (
-          <div className={`sel${selected.locked ? ' locked' : ''}`} style={{ left: selected.x * scale, top: selected.y * scale, width: selected.w * scale, height: selected.h * scale }}>
+          <div className={`sel${selected.locked ? ' locked' : ''}${selected.h * scale < 56 ? ' thin-y' : ''}${selected.w * scale < 56 ? ' thin-x' : ''}`} style={{ left: selected.x * scale, top: selected.y * scale, width: selected.w * scale, height: selected.h * scale }}>
             <span className="sel-tag" style={selected.y * scale > 24 ? { top: -21, left: -1 } : undefined}>{selected.name} · {Math.round(selected.w)}×{Math.round(selected.h)}</span>
             {!selected.locked && HANDLES.map((hd) => <span key={hd} className={`h h-${hd}`} onPointerDown={(e) => begin(e, selected.id, hd)} />)}
           </div>

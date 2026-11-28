@@ -134,19 +134,30 @@ export function RecapScreen({ r, onBack }: { r: Recap; onBack: () => void }) {
         <h1>{s.title || (test ? 'Test recording' : 'Your stream')}</h1>
         <p className="recap-dur"><span className="mono">{timecode(s.seconds)}</span>{test ? 'test recording' : 'on air'}</p>
       </header>
-      <section className="kpis k4">
-        <Kpi k="Peak viewers" v={fmtNum(s.peak)} /><Kpi k="Average viewers" v={fmtNum(s.avgViewers)} />
-        <Kpi k="Messages" v={fmtNum(s.messages)} sub={`${fmtNum(s.chatters)} people chatted`} />
-        <Kpi k="Likes" v={fmtNum(s.likes)} sub={s.subsGained != null ? `${s.subsGained >= 0 ? '+' : ''}${s.subsGained} subscribers` : undefined} />
-      </section>
-      <section className="kpis k4">
-        <Kpi k="Views" v={fmtNum(s.views)} /><Kpi k="Fan cards printed" v={fmtNum(s.cards)} />
-        <Kpi k="Reconnects" v={fmtNum(s.restarts)} tone={s.restarts ? 'warn' : undefined} />
-        <Kpi k="Stream health" v={s.health ? HEALTH[s.health.status]?.[0] ?? s.health.status : '—'} tone={s.health ? HEALTH[s.health.status]?.[1] : undefined} />
-      </section>
-      <section className="card"><div className="card-head"><h2>Viewers</h2>{viewers.length > 1 && <span className="muted small">Hover for exact numbers</span>}</div>
-        {viewers.length > 1 ? <TimeChart series={[{ points: viewers, label: 'Watching', color: 'var(--cue)' }]} /> : <p className="muted small">No viewer numbers for this stream.</p>}
-      </section>
+      {test ? (
+        // A test recording has no audience: only what it can tell you.
+        <section className="kpis k3">
+          <Kpi k="Messages" v={fmtNum(s.messages)} sub={`${fmtNum(s.chatters)} people chatted`} />
+          <Kpi k="Fan cards printed" v={fmtNum(s.cards)} />
+          <Kpi k="Reconnects" v={fmtNum(s.restarts)} tone={s.restarts ? 'warn' : undefined} />
+        </section>
+      ) : (
+        <>
+          <section className="kpis k4">
+            <Kpi k="Peak viewers" v={fmtNum(s.peak)} /><Kpi k="Average viewers" v={fmtNum(s.avgViewers)} />
+            <Kpi k="Messages" v={fmtNum(s.messages)} sub={`${fmtNum(s.chatters)} people chatted`} />
+            <Kpi k="Likes" v={fmtNum(s.likes)} sub={s.subsGained != null ? `${s.subsGained >= 0 ? '+' : ''}${s.subsGained} subscribers` : undefined} />
+          </section>
+          <section className="kpis k4">
+            <Kpi k="Views" v={fmtNum(s.views)} /><Kpi k="Fan cards printed" v={fmtNum(s.cards)} />
+            <Kpi k="Reconnects" v={fmtNum(s.restarts)} tone={s.restarts ? 'warn' : undefined} />
+            <Kpi k="Stream health" v={s.health ? HEALTH[s.health.status]?.[0] ?? s.health.status : '—'} tone={s.health ? HEALTH[s.health.status]?.[1] : undefined} />
+          </section>
+          <section className="card"><div className="card-head"><h2>Viewers</h2>{viewers.length > 1 && <span className="muted small">Hover for exact numbers</span>}</div>
+            {viewers.length > 1 ? <TimeChart series={[{ points: viewers, label: 'Watching', color: 'var(--cue)' }]} /> : <p className="muted small">No viewer numbers for this stream.</p>}
+          </section>
+        </>
+      )}
       <div className="two">
         <section className="card"><div className="card-head"><h2>Moments to clip</h2><span className="muted small">When chat was busiest</span></div>
           {best.length ? (

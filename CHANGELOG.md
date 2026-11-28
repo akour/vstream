@@ -11,6 +11,18 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+## 0.25.0 — Phone (2026-11-28)
+
+Tested on a real phone (Galaxy A26, Chrome) over USB, and fixed what came up.
+
+- **One microphone per stream.** In Deck mode every open studio window sent its own mic to the engine. With the laptop and the phone both open during a stream, the audio would be garbled. Now only the device that started the stream sends its mic (also after a reload), and the engine takes one mic at a time.
+- **Add to Home screen.** vStream has an app icon and opens full screen from the home screen, without the address bar (Chrome menu → Add to Home screen / Install app).
+- **Typing on the phone.** The keyboard no longer covers the chat box: the page shrinks above it. While typing, the tab bar, the stage and the chat header step aside, and they come back when the keyboard closes (Back included). The chat stays on the newest message, and Send works with the keyboard open (before, the tap could miss and nothing was sent).
+- **Dragging on a phone stage** moves a thin layer (a line of text) instead of resizing it. Its finger-sized edge handles used to cover the whole layer.
+- **Go live and long sheets scroll** to the end. The checklist used to squash itself and hide its last items, on the desktop too.
+- **Add menu on the phone** sits above the tab bar instead of running under it.
+- Trivia in Arabic: the studio panel shows أ ب ج د like the stream. A test recording's recap shows only what a test can have (messages, cards, reconnects), not a page of empty viewer boxes.
+
 ## 0.24.0 — Arabic games (2026-11-28)
 
 - **Game language: English or العربية.** One switch (Games tab, or Go live) for every game. English stays the default. The studio itself stays in English.

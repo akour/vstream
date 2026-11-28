@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BUSY_STATES, useOutputStatus } from '../output';
 import { actions, previewDiffers, useStore, type Mode } from '../store';
 import { AudioStrip } from './Audio';
@@ -26,6 +26,25 @@ export function MobileStudio() {
   const pending = useStore((s) => previewDiffers(s.project));
   const unread = useUnreadChat(tab === 'chat');
   const streaming = BUSY_STATES.includes(useOutputStatus().state);
+  // The on-screen keyboard is up (typing in chat, a name, a link): the tab bar, stage and headers step
+  // aside so what you type stays in view. Seen from the page getting shorter (the keyboard resizes it,
+  // see the viewport meta), not from focus alone: closing the keyboard with Back keeps the focus.
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const NO_KEYS = ['range', 'checkbox', 'radio', 'color', 'file', 'button', 'submit'];
+    let tall = innerHeight, wide = innerWidth;
+    const typingFocus = () => { const t = document.activeElement as HTMLInputElement | null; return !!t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !NO_KEYS.includes(t.type))); };
+    const check = () => {
+      if (innerWidth !== wide) { wide = innerWidth; tall = innerHeight; } // turned the phone
+      tall = Math.max(tall, innerHeight);
+      setKeyboard(typingFocus() && innerHeight < tall - 120);
+    };
+    const later = () => setTimeout(check, 50);
+    window.addEventListener('resize', check);
+    document.addEventListener('focusin', later);
+    document.addEventListener('focusout', later);
+    return () => { window.removeEventListener('resize', check); document.removeEventListener('focusin', later); document.removeEventListener('focusout', later); };
+  }, []);
   const [safe, setSafe] = useSafeZones();
   const modeFor = (t: Tab) => TABS.find((x) => x[0] === t)![3];
   const setTab = (t: Tab) => { setTabRaw(t); if (modeFor(t) !== mode) actions.setMode(modeFor(t)); };
@@ -84,7 +103,7 @@ export function MobileStudio() {
   else panel = <Insights />;
 
   return (
-    <div className="m-app">
+    <div className={`m-app${keyboard ? ' kb' : ''}`}>
       <header className="m-top">
         <span className="brand"><span className="mark" /></span><EngineChip /><span className="spacer" /><LiveControl />
         <button className="icon-btn lg" onClick={() => openSheet('settings')} aria-label="Settings"><Icon n="gear" s={19} /></button>
@@ -102,7 +121,7 @@ export function MobileStudio() {
         )}
         <div className={`m-panel${tab === 'chat' ? ' fill' : ''}`}>{panel}</div>
       </div>
-      <nav className="m-nav" aria-label="Studio">
+      <nav className={`m-nav${keyboard ? ' kb' : ''}`} aria-label="Studio">
         {TABS.map(([id, label, icon]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
             <Icon n={icon} s={21} />{label}

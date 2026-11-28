@@ -178,7 +178,7 @@ function TriviaPanel() {
             {t.question.answers.map((a, i) => {
               const right = t.result && i === t.result.correct;
               const pct = counts && sum ? (counts[i] / sum) * 100 : 0;
-              return <li key={i} className={right ? 'right' : ''}><i style={{ width: `${pct}%` }} /><b>{'ABCD'[i]}</b><span className="q-a">{a}</span>{counts && <span className="mono small">{counts[i]}</span>}</li>;
+              return <li key={i} className={right ? 'right' : ''}><i style={{ width: `${pct}%` }} /><b>{t.lang === 'ar' ? ['أ', 'ب', 'ج', 'د'][i] : 'ABCD'[i]}</b><span className="q-a">{a}</span>{counts && <span className="mono small">{counts[i]}</span>}</li>;
             })}
           </ul>
           <p className="muted small">
