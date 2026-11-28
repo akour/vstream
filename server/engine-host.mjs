@@ -81,6 +81,10 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
         setInfo({ state: 'down', error: 'The engine stopped; restarting it…' });
         scheduleRestart();
       });
+      // Phone cameras (WebRTC): Chrome offers all its network addresses (the Tailscale one too, which a
+      // firewall like the Deck's lets through) only to a page allowed to use a camera or mic. The engine
+      // never opens one; this only widens the addresses a phone can reach it on.
+      await b.defaultBrowserContext().overridePermissions(baseUrl, ['camera', 'microphone']).catch(() => {});
       const page = (await b.pages())[0] ?? (await b.newPage());
       page.on('console', (m) => {
         if (m.type() === 'error') console.error('[engine]', m.text().slice(0, 300));
