@@ -328,7 +328,8 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, te
 export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
   const s = state;
   if (!s?.running) return; // nothing on stream until the machine is switched on
-  const k = l.w / 1080;
+  // Laid out for a 1080-wide column; a wide layer (landscape) gets a smaller machine so it all fits the height.
+  const k = Math.min(l.w / 1080, l.h / 1560);
   const now = Date.now() + offset;
   ctx.save();
   ctx.beginPath();
@@ -373,7 +374,9 @@ export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
   pill(ctx, mx + 10 * k, my - 56 * k, 46 * k, isAr() ? tx().printed(s.count) : tx().typeAny, 'rgba(0,0,0,0.55)', 'left');
 
   // The card being printed.
-  const cw = 540 * k, ch = cw * 1.4, cy = l.y + Math.min(l.h * 0.5, 1000 * k) - ch / 2 + 60 * k;
+  const wallY = l.y + l.h - 330 * k;
+  const cw = 540 * k, ch = cw * 1.4;
+  const cy = Math.max(slotY + 20 * k, Math.min(l.y + Math.min(l.h * 0.5, 1000 * k) - ch / 2 + 60 * k, wallY - 90 * k - ch)); // clear of the wall below
   if (s.current) {
     const { card, startedAt, endsAt } = s.current;
     const t = now - startedAt, d = endsAt - startedAt;
@@ -437,7 +440,6 @@ export function drawCards(ctx: CanvasRenderingContext2D, l: GameLayer) {
   }
 
   // Up next + recent pulls.
-  const wallY = l.y + l.h - 330 * k;
   if (s.waiting) {
     const names = s.queue.slice(0, 3).map((n) => short(n, 14)).join(' · ');
     pill(ctx, cx, wallY - 70 * k, 50 * k, tx().upNext(`${names}${s.waiting > 3 ? ` +${s.waiting - 3}` : ''}`), 'rgba(0,0,0,0.6)');

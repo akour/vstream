@@ -12,6 +12,12 @@ The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
 
+
+## 0.28.1 — Fan Cards fit landscape (2026-11-29)
+
+- On a landscape stage the card machine, card and wall are sized to fit the height, so the machine is a banner again, not the whole top of the stream.
+- The chat highlight card is at most 940 wide (centred) instead of the full width in landscape.
+
 ## 0.28.0 — Landscape streams (2026-11-29)
 
 - Settings → Picture → **Shape**: Vertical 9:16 (as before) or **Landscape 16:9**. Streams and recordings come out 1280×720 or 1920×1080.

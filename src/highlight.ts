@@ -1,4 +1,4 @@
-import { CANVAS_W } from './types';
+import { CANVAS_H, CANVAS_W } from './types';
 import { textDir } from './renderer';
 
 /**
@@ -29,13 +29,13 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, maxLin
   return lines;
 }
 
-/** Draws the highlight card (1080-wide canvas units), easing in over its first 400 ms. */
+/** Draws the highlight card (stage units, at most 940 wide), easing in over its first 400 ms. */
 export function drawHighlight(ctx: CanvasRenderingContext2D, h: Highlight, now = Date.now()) {
   const shownFor = 8000 - (h.until - now);
   const k = Math.min(1, Math.max(0, shownFor / 400));
   const out = Math.min(1, Math.max(0, (h.until - now) / 300));
   const a = Math.min(k, out);
-  const x = 70, w = CANVAS_W - 140, y = 170;
+  const w = Math.min(CANVAS_W - 140, 940), x = (CANVAS_W - w) / 2, y = CANVAS_W > CANVAS_H ? 60 : 170; // a banner, not the whole width in landscape
   ctx.save();
   ctx.globalAlpha = a;
   ctx.translate(CANVAS_W / 2, y + 90);
