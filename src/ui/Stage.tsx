@@ -16,7 +16,7 @@ function StageCanvas({ kind }: { kind: 'program' | 'target' }) {
 }
 /** Height of a monitor's label plus its gap (keep in step with .mon-label and .mon in styles.css). */
 const LABEL_H = 34;
-const stageBox = (sw: number) => ({ width: sw, height: Math.round((sw * 16) / 9), borderRadius: sw * 0.045 });
+const stageBox = (sw: number) => ({ width: sw, height: Math.round((sw * CANVAS_H) / CANVAS_W), borderRadius: Math.min(sw, (sw * CANVAS_H) / CANVAS_W) * 0.045 });
 
 /** Where YouTube's own buttons, title and chat sit over a vertical live. */
 const SAFE = [
@@ -102,7 +102,7 @@ export function EditStage({ sw, safe }: { sw: number; safe: boolean }) {
   return (
     <div className={`stage${onAir ? ' tally' : studio ? ' next' : ''}`} style={stageBox(sw)}>
       <StageCanvas kind="target" />
-      {safe && SAFE.map((z) => <div key={z.label} className="safe" style={{ left: z.x * scale, top: z.y * scale, width: z.w * scale, height: z.h * scale }}><span>{z.label}</span></div>)}
+      {safe && CANVAS_H > CANVAS_W && SAFE.map((z) => <div key={z.label} className="safe" style={{ left: z.x * scale, top: z.y * scale, width: z.w * scale, height: z.h * scale }}><span>{z.label}</span></div>)}
       <div ref={overlay} className="ov" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {guides.x !== null && <div className="guide v" style={{ left: guides.x * scale }} />}
         {guides.y !== null && <div className="guide hz" style={{ top: guides.y * scale }} />}
@@ -195,7 +195,7 @@ export function StudioCenter() {
         </label>
         {streaming && <StatsStrip compact />}
         <div className="stage-tools">
-          <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where the app's own badge, buttons, title and chat cover a vertical live (YouTube's layout; TikTok and Facebook are close)"><Icon n="safe" s={14} />Safe zones</button>
+          {CANVAS_H > CANVAS_W && <button className="chip toggle" aria-pressed={safe} onClick={() => setSafe(!safe)} title="Shows where the app's own badge, buttons, title and chat cover a vertical live (YouTube's layout; TikTok and Facebook are close)"><Icon n="safe" s={14} />Safe zones</button>}
         </div>
       </div>
       {studio ? (

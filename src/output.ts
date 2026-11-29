@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { attachMic, audioRenders, captureStreamMix, detachMic, startAudio } from './audio';
 import { onControl, sendControl } from './control';
 import { onProgramFrame, programCanvas, setProgramHeight } from './engine';
+import { ORIENTATION } from './types';
 import { startMicSender, stopMicSender } from './micSender';
 import { isControl } from './mode';
 import { FPS } from './types';
@@ -34,8 +35,9 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
   let forceKey = true;
   outputPerf.sent = 0;
   outputPerf.dropped = 0;
-  const w = Math.round((height * 9) / 16 / 2) * 2;
   setProgramHeight(height); // draw the program at the stream's size: no extra scaling step
+  const w = programCanvas.width;
+  height = programCanvas.height; // `height` was the long side; portrait or landscape decides the rest
   const scaled = document.createElement('canvas');
   scaled.width = w;
   scaled.height = height;
@@ -58,7 +60,7 @@ function startVideo(ws: WebSocket, height: number, onError: (msg: string) => voi
     codec: 'avc1.640028', // High profile, level 4.0 (fits 1080×1920 @ 30)
     width: w,
     height,
-    bitrate: height >= 1920 ? 16_000_000 : 10_000_000,
+    bitrate: Math.max(w, height) >= 1920 ? 16_000_000 : 10_000_000,
     framerate: FPS,
     latencyMode: 'realtime',
     avc: { format: 'annexb' },
@@ -203,7 +205,7 @@ function stopMedia(s: Session) {
 
 function connect(s: Session, resume: boolean) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const q = new URLSearchParams({ fps: String(FPS), ...(resume ? { resume: '1' } : {}) });
+  const q = new URLSearchParams({ fps: String(FPS), orient: ORIENTATION, ...(resume ? { resume: '1' } : {}) });
   const ws = new WebSocket(`${proto}://${location.host}/ws/ingest?${q}`);
   ws.binaryType = 'arraybuffer';
   s.ws = ws;

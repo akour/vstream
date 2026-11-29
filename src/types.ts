@@ -1,5 +1,15 @@
-export const CANVAS_W = 1080;
-export const CANVAS_H = 1920;
+export type Orientation = 'portrait' | 'landscape';
+/** The stage size: 1080×1920 (vertical) or 1920×1080 (landscape). Live bindings: they follow the project. */
+export let CANVAS_W = 1080;
+export let CANVAS_H = 1920;
+export let ORIENTATION: Orientation = 'portrait';
+export function applyOrientation(o: Orientation | undefined) {
+  const next: Orientation = o === 'landscape' ? 'landscape' : 'portrait';
+  if (next === ORIENTATION) return false;
+  ORIENTATION = next;
+  [CANVAS_W, CANVAS_H] = next === 'landscape' ? [1920, 1080] : [1080, 1920];
+  return true;
+}
 export const FPS = 30;
 
 export type Fit = 'cover' | 'contain' | 'stretch';
@@ -130,6 +140,8 @@ export interface Project {
    */
   programScene?: Scene;
   transition: { kind: TransitionKind; durationMs: number };
+  /** 'portrait' (9:16, the default) or 'landscape' (16:9). */
+  orientation?: Orientation;
   /** Microphone mixer settings (optional for older projects). */
   mic?: { volume: number; muted: boolean };
 }

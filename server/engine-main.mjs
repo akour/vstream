@@ -180,7 +180,7 @@ server.on('upgrade', async (req, socket, head) => {
     return;
   }
   const meta = destination === 'youtube' ? { title: settings.youtubeTitle, privacy: settings.youtubePrivacy } : {};
-  wss.handleUpgrade(req, socket, head, (ws) => ingest.attach(ws, { start: true, destination, settings, meta }));
+  wss.handleUpgrade(req, socket, head, (ws) => ingest.attach(ws, { start: true, destination, settings: { ...settings, orientation: url.searchParams.get('orient') === 'landscape' ? 'landscape' : 'portrait' }, meta }));
 });
 
 // Keep the stream going through unexpected errors in any one part.

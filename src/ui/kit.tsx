@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { channelLevel } from '../audio';
 import { attachThumb } from '../thumbs';
+import { useStore } from '../store';
+import { CANVAS_H, CANVAS_W } from '../types';
 
 /* ---------- icons (24×24 strokes) ---------- */
 const ICONS = {
@@ -166,18 +168,19 @@ export function Meter({ channel }: { channel: string }) {
   return <div className="meter" aria-hidden="true"><div className="meter-fill" ref={ref} /></div>;
 }
 
-/** Sizes a 9:16 stage to fit its box; children get the stage width in px. */
-/** Fits a 9:16 picture in the space left; `reserve` keeps room (px) for a label stuck to it. */
+/** Fits the stage (9:16, or 16:9 in landscape) in the space left; `reserve` keeps room (px) for a label stuck to it. Children get the stage width in px. */
 export function FitStage({ children, reserve = 0 }: { children: (sw: number) => ReactNode; reserve?: number }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
-  const sw = Math.floor(Math.max(0, Math.min(w, ((h - reserve) * 9) / 16)));
+  useStore((s) => s.project.orientation); // re-fit when the stage turns
+  const sw = Math.floor(Math.max(0, Math.min(w, ((h - reserve) * CANVAS_W) / CANVAS_H)));
   return <div className="fit" ref={ref}>{sw > 20 && children(sw)}</div>;
 }
 /** A small live picture of a scene. */
 export function Thumb({ sceneId, w }: { sceneId: string; w: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => attachThumb(ref.current!, sceneId), [sceneId]);
-  return <canvas ref={ref} className="thumb" style={{ width: w, height: Math.round((w * 16) / 9) }} />;
+  useStore((s) => s.project.orientation);
+  return <canvas ref={ref} className="thumb" style={{ width: w, height: Math.round((w * CANVAS_H) / CANVAS_W) }} />;
 }
 
 /* ---------- toasts ---------- */

@@ -10,6 +10,7 @@ import { allPluginStatuses, reloadPlugin, setPluginsPaused, startPluginSync } fr
 import { createOpusDecoder, createOpusEncoder, opusSupported, type OpusDecoderHandle } from './opus';
 import { renderFrame } from './renderer';
 import { findScene, getState, loadProject, setState } from './store';
+import { CANVAS_H, CANVAS_W } from './types';
 
 /**
  * The vStream engine: this page, run by the backend in a hidden browser.
@@ -17,8 +18,9 @@ import { findScene, getState, loadProject, setState } from './store';
  * it over the control channel and see its pictures.
  */
 
-const PREVIEW_W = 360;
-const PREVIEW_H = 640;
+// The studio windows' pictures: 360×640, or 640×360 for a landscape stage.
+let PREVIEW_W = 360;
+let PREVIEW_H = 640;
 const PREVIEW_MS = 100; // 10 pictures a second for the studio windows…
 const PREVIEW_HIDDEN_MS = 2000; // …and one every 2 s while none of them is on screen
 const PREVIEW_QUALITY = 0.6;
@@ -40,16 +42,23 @@ function updateIdle() {
 
 /** Small JPEG of a canvas (or of a scene drawn for the occasion). */
 function makePreview() {
-  const c = new OffscreenCanvas(PREVIEW_W, PREVIEW_H);
+  const c = new OffscreenCanvas(PREVIEW_W, PREVIEW_H); // resized by fitPreviews()
   const ctx = c.getContext('2d', { alpha: false })!;
   return { c, ctx };
 }
 const program = makePreview();
 const edit = makePreview();
 let encoding = false;
+function fitPreviews() {
+  [PREVIEW_W, PREVIEW_H] = CANVAS_W > CANVAS_H ? [640, 360] : [360, 640];
+  const [tw, th] = CANVAS_W > CANVAS_H ? [192, 108] : [108, 192];
+  for (const c of [program.c, edit.c]) if (c.width !== PREVIEW_W || c.height !== PREVIEW_H) { c.width = PREVIEW_W; c.height = PREVIEW_H; }
+  if (thumb.width !== tw || thumb.height !== th) { thumb.width = tw; thumb.height = th; }
+}
 
 async function sendPreviews() {
   if (encoding || watchers === 0) return;
+  fitPreviews();
   const now = performance.now();
   if (now - lastPreview < (visibleWatchers > 0 ? PREVIEW_MS : PREVIEW_HIDDEN_MS) - 5) return;
   lastPreview = now;
@@ -65,7 +74,7 @@ async function sendPreviews() {
     if (editSceneId && (editSceneId !== project.liveSceneId || project.studioMode) && !transition) {
       const scene = findScene(project, editSceneId);
       if (scene.id === editSceneId) {
-        edit.ctx.setTransform(PREVIEW_W / 1080, 0, 0, PREVIEW_H / 1920, 0, 0);
+        edit.ctx.setTransform(PREVIEW_W / CANVAS_W, 0, 0, PREVIEW_H / CANVAS_H, 0, 0);
         renderFrame(edit.ctx as unknown as CanvasRenderingContext2D, { scene, placeholders: true });
         edit.ctx.setTransform(1, 0, 0, 1, 0, 0);
         jobs.push(edit.c.convertToBlob({ type: PREVIEW_TYPE, quality: PREVIEW_QUALITY }).then(async (b) => { sendControlBinary(TAG_EDIT, await b.arrayBuffer(), 512 * 1024); }));
@@ -85,10 +94,11 @@ const thumbCtx = thumb.getContext('2d', { alpha: false })!;
 let thumbing = false;
 async function sendThumbs() {
   if (thumbing || watchers === 0) return;
+  fitPreviews();
   thumbing = true;
   try {
     for (const scene of getState().project.scenes) {
-      thumbCtx.setTransform(108 / 1080, 0, 0, 192 / 1920, 0, 0);
+      thumbCtx.setTransform(thumb.width / CANVAS_W, 0, 0, thumb.height / CANVAS_H, 0, 0);
       peekCameras(() => renderFrame(thumbCtx as unknown as CanvasRenderingContext2D, { scene, placeholders: false }));
       thumbCtx.setTransform(1, 0, 0, 1, 0, 0);
       const jpeg = new Uint8Array(await (await thumb.convertToBlob({ type: 'image/jpeg', quality: 0.7 })).arrayBuffer());

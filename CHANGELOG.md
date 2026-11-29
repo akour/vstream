@@ -11,6 +11,14 @@ Each version is a git tag (`v0.5.0`) on [akour/vstream](https://github.com/akour
 The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
+
+## 0.28.0 — Landscape streams (2026-11-29)
+
+- Settings → Picture → **Shape**: Vertical 9:16 (as before) or **Landscape 16:9**. Streams and recordings come out 1280×720 or 1920×1080.
+- Switching moves every layer to fit the new stage: full-screen layers stay full, full-width ones grow, the rest keep their size and stay on the stage. Check your scenes after.
+- The stage, previews and scene thumbnails follow the shape; safe zones show only for vertical.
+- Locked while streaming. A running stream keeps its shape after an engine restart.
+
 ## 0.27.3 — YouTube sign-in from the phone, take two (2026-11-28)
 
 - **Fixed:** the phone app passed Google's sign-in reply on to the studio itself, but by then it's in the background and Android cuts it off the network. Now it sends the browser straight to the studio with the reply. The "YouTube connected" page has a **Back to vStream** button on Android.

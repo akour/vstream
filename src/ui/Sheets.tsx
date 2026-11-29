@@ -289,6 +289,7 @@ function SettingsSheet() {
   const [saved, setTab] = useLocal<SettingsTab>('vss.setTab', 'stream');
   const tab: SettingsTab = ['stream', 'accounts', 'look'].includes(saved) ? saved : 'stream';
   const busy = BUSY_STATES.includes(out.state);
+  const orientation = useStore((st) => st.project.orientation ?? 'portrait');
   if (!s) return <Sheet title="Settings"><div className="empty sm"><span className="spin" />Loading…</div></Sheet>;
   const save = (patch: Partial<Settings>) => saveSettings(patch).then(setErr);
   return (
@@ -312,6 +313,9 @@ function SettingsSheet() {
       </section>
       <section className="set-sec">
         <h3>Picture</h3>
+        <Field label="Shape" hint={busy ? 'End the stream to switch.' : 'Switching moves every layer to fit the new stage; check your scenes after.'}>
+          <Seg size="full" value={orientation} label="Shape" disabled={busy} onChange={(o) => actions.setOrientation(o)} options={[['portrait', 'Vertical 9:16'], ['landscape', 'Landscape 16:9']]} />
+        </Field>
         <div className="grid2">
           <Field label="Quality" hint="720p keeps a steady 30 fps on most machines.">
             <Seg size="full" value={s.quality} label="Quality" disabled={busy} onChange={(quality) => save({ quality })} options={[[1280, '720p'], [1920, '1080p']]} />

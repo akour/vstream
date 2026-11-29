@@ -428,7 +428,7 @@ export function PropsPanel() {
       <div className="form">
         <Field label="Name"><input value={layer.name} onChange={(e) => set({ name: e.target.value })} aria-label="Layer name" /></Field>
         <TypeFields layer={layer} set={set} />
-        <Field label="Position and size" hint="In stage pixels (1080 × 1920)">
+        <Field label="Position and size" hint={`In stage pixels (${CANVAS_W} × ${CANVAS_H})`}>
           <div className="grid4">
             <Num id={`x-${layer.id}`} label="X" value={layer.x} onChange={(x) => set({ x })} />
             <Num id={`y-${layer.id}`} label="Y" value={layer.y} onChange={(y) => set({ y })} />

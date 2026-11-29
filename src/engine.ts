@@ -32,14 +32,17 @@ import { CANVAS_H, CANVAS_W, FPS } from './types';
  */
 export const programCanvas = document.createElement('canvas');
 const programCtx = programCanvas.getContext('2d', { alpha: false })!;
-let programScale = 0;
-/** Output height (1280 = 720p, 1920 = 1080p): sizes the program canvas to match. */
-export function setProgramHeight(height: number) {
-  const scale = Math.min(1, height / CANVAS_H);
-  if (scale === programScale) return;
-  programScale = scale;
-  programCanvas.width = Math.round((CANVAS_W * scale) / 2) * 2;
-  programCanvas.height = Math.round(CANVAS_H * scale);
+let programLong = 1280;
+/** Output quality as the long side (1280 = 720p, 1920 = 1080p): sizes the program canvas to match. */
+export function setProgramHeight(long: number) {
+  programLong = long;
+  fitProgram();
+}
+/** Keeps the program canvas at the stream's size and the stage's shape (portrait or landscape). */
+function fitProgram() {
+  const scale = Math.min(1, programLong / Math.max(CANVAS_W, CANVAS_H));
+  const w = Math.round((CANVAS_W * scale) / 2) * 2, h = Math.round((CANVAS_H * scale) / 2) * 2;
+  if (programCanvas.width !== w || programCanvas.height !== h) { programCanvas.width = w; programCanvas.height = h; }
 }
 setProgramHeight(1280); // 720p unless a 1080p stream asks for more
 
@@ -113,6 +116,7 @@ function drawRemoteViews(targetIsLive: boolean) {
 }
 
 function tick() {
+  fitProgram();
   const { project, transition } = getState();
   const now = performance.now();
   if (lastTick) {
@@ -144,7 +148,7 @@ function tick() {
     ? { transition: { t: transition, from: project.studioMode && project.programScene ? project.programScene : findScene(project, transition.fromId), to: findScene(project, transition.toId), progress } }
     : { scene: live };
 
-  programCtx.setTransform(programScale, 0, 0, programScale, 0, 0);
+  programCtx.setTransform(programCanvas.width / CANVAS_W, 0, 0, programCanvas.height / CANVAS_H, 0, 0);
   renderFrame(programCtx, { ...programOpts, placeholders: false });
   const hl = activeHighlight();
   if (hl) drawHighlight(programCtx, hl);

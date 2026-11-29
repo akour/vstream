@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { isEngine } from './mode';
 import {
-  CANVAS_H, CANVAS_W,
-  type ActiveTransition, type Layer, type LayerPatch, type LayerType, type Project, type Scene,
+  CANVAS_H, CANVAS_W, ORIENTATION, applyOrientation,
+  type ActiveTransition, type Orientation, type Layer, type LayerPatch, type LayerType, type Project, type Scene,
 } from './types';
 
 export type Mode = 'studio' | 'insights';
@@ -72,6 +72,7 @@ export function setState(fn: (s: State) => State) {
   state = fn(state);
   if (state === prev) return;
   state = normalize(state);
+  applyOrientation(state.project.orientation);
   if (state.loaded && state.project !== prev.project) scheduleSave();
   listeners.forEach((l) => l());
 }
@@ -115,7 +116,36 @@ export const findScene = (p: Project, id: string) => p.scenes.find((s) => s.id =
 
 // ---- layer factory ----
 
+/**
+ * Moves a rectangle from one stage size to another (switching portrait ↔ landscape).
+ * Both stages have the same area, so things keep their size; full-screen layers stay full,
+ * full-width (or full-height) layers grow with the stage; everything is kept on the stage.
+ */
+export function remapRect(r: { x: number; y: number; w: number; h: number }, fw: number, fh: number, tw: number, th: number) {
+  const fullW = r.w >= fw - 2 && r.x <= 2, fullH = r.h >= fh - 2 && r.y <= 2;
+  if (fullW && fullH) return { x: 0, y: 0, w: tw, h: th, k: 1 };
+  let k = fullW ? tw / fw : fullH ? th / fh : 1;
+  k = Math.min(k, tw / r.w, th / r.h);
+  const w = Math.round(r.w * k), h = Math.round(r.h * k);
+  const cx = ((r.x + r.w / 2) / fw) * tw, cy = ((r.y + r.h / 2) / fh) * th;
+  const x = Math.round(Math.min(Math.max(0, cx - w / 2), tw - w));
+  const y = Math.round(Math.min(Math.max(0, cy - h / 2), th - h));
+  return { x, y, w, h, k };
+}
+function remapLayer(l: Layer, fw: number, fh: number, tw: number, th: number): Layer {
+  const { k, ...rect } = remapRect(l, fw, fh, tw, th);
+  if (l.type !== 'text' || k === 1) return { ...l, ...rect } as Layer;
+  return { ...l, ...rect, fontSize: Math.round(l.fontSize * k), padding: Math.round(l.padding * k), radius: Math.round(l.radius * k) };
+}
+const stageSize = (o: Orientation) => (o === 'landscape' ? [1920, 1080] : [1080, 1920]) as [number, number];
+
+/** A new layer: laid out for the vertical stage, then fitted to the current one. */
 export function makeLayer(type: LayerType): Layer {
+  const l = makePortraitLayer(type);
+  return ORIENTATION === 'portrait' ? l : remapLayer(l, 1080, 1920, CANVAS_W, CANVAS_H);
+}
+function makePortraitLayer(type: LayerType): Layer {
+  const CANVAS_W = 1080, CANVAS_H = 1920;
   const base = { id: uid(), name: NAMES[type], opacity: 1, visible: true, locked: false };
   switch (type) {
     case 'camera':
@@ -229,8 +259,20 @@ export const actions = {
     setState((s) => ({ ...s, transition: null, project: { ...s.project, liveSceneId: t.toId, programScene: s.project.studioMode ? cloneScene(findScene(s.project, t.toId)) : undefined } }));
   },
   /** select: false when the layer is added for you (starting a game), so the panel you're in stays put. */
+  /** Portrait (9:16) or landscape (16:9): every scene's layers are moved to fit the new stage. */
+  setOrientation(o: Orientation) {
+    const from = state.project.orientation ?? 'portrait';
+    if (from === o) return;
+    const [fw, fh] = stageSize(from), [tw, th] = stageSize(o);
+    const sc = (s: Scene): Scene => ({ ...s, layers: s.layers.map((l) => remapLayer(l, fw, fh, tw, th)) });
+    updateProject((p) => ({ ...p, orientation: o, scenes: p.scenes.map(sc), programScene: p.programScene && sc(p.programScene) }));
+  },
   addLayer(type: LayerType, patch?: LayerPatch, sceneId = editingSceneId(state.project), { select = true }: { select?: boolean } = {}) {
-    const layer = { ...makeLayer(type), ...patch } as Layer;
+    let layer = { ...makeLayer(type), ...patch } as Layer;
+    if (layer.w > CANVAS_W || layer.h > CANVAS_H || layer.x + layer.w > CANVAS_W || layer.y + layer.h > CANVAS_H) {
+      const { k: _k, ...r } = remapRect(layer, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H); // keep a preset (a game's size) on the stage
+      layer = { ...layer, ...r } as Layer;
+    }
     updateScene(sceneId, (sc) => ({ ...sc, layers: [...sc.layers, layer] }));
     if (select) setState((s) => ({ ...s, selectedLayerId: layer.id }));
     return layer;

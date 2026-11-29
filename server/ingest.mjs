@@ -85,10 +85,16 @@ function videoArgs(encoder, kbps, w, h) {
   }
 }
 
+/** Output picture size: quality is the long side; the stage is vertical (9:16) unless landscape. */
+export function outputSize(settings) {
+  const long = settings.quality === 1920 ? 1920 : 1280;
+  const short = (long * 9) / 16;
+  return settings.orientation === 'landscape' ? [long, short] : [short, long];
+}
+
 /** Audio always arrives on pipe:3 (studio PCM, or silence the backend fills in). */
 export function buildFfmpegArgs(settings, target, { fps = FPS } = {}) {
-  const h = settings.quality === 1920 ? 1920 : 1280;
-  const w = (h * 9) / 16;
+  const [w, h] = outputSize(settings);
   return [
     '-hide_banner', '-loglevel', 'error', '-stats', '-nostdin',
     ...(settings.encoder === 'h264_vaapi' ? ['-vaapi_device', '/dev/dri/renderD128'] : []),
@@ -154,7 +160,7 @@ export function createIngest({ resolveTarget, hooks = {} }) {
 
   function persist(s) {
     if (s.stopping) return;
-    writeJson(SESSION_FILE, { bootId: s.bootId, destination: s.destination, startedAt: s.startedAt, meta: s.meta, wentLive: s.wentLive }, 0o600)
+    writeJson(SESSION_FILE, { bootId: s.bootId, destination: s.destination, startedAt: s.startedAt, meta: s.meta, wentLive: s.wentLive, orientation: s.settings.orientation }, 0o600)
       .catch((e) => console.error('[output] could not save session', e.message));
   }
 
@@ -173,10 +179,10 @@ export function createIngest({ resolveTarget, hooks = {} }) {
     const proc = spawn('ffmpeg', buildFfmpegArgs(s.settings, target), { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] });
     const p = { proc, audio: proc.stdio[3], t0: Date.now(), lastPts: -1, audioBytes: 0, needKey: true, offset: null, progressAt: Date.now() };
     s.p = p;
-    const outH = s.settings.quality === 1920 ? 1920 : 1280;
+    const [outW, outH] = outputSize(s.settings);
     proc.stdin.on('error', () => {}); // EPIPE if FFmpeg dies first; handled by 'exit'
     p.audio?.on('error', () => {});
-    proc.stdin.write(ivfHeader((outH * 9) / 16, outH, FPS));
+    proc.stdin.write(ivfHeader(outW, outH, FPS));
     if (s.holdFrame) writeFrame(s, s.holdFrame, 0, true); // something to show right away
     sendStudio(s, { type: 'keyframe' });
 
@@ -405,7 +411,7 @@ export function createIngest({ resolveTarget, hooks = {} }) {
     }
     const holdFrame = await fs.readFile(HOLD_FRAME).catch(() => null);
     console.log('[output] resuming the stream that was running before the restart');
-    create({ destination: rec.destination, settings: await loadSettings(), meta: rec.meta, restored: { startedAt: rec.startedAt, wentLive: rec.wentLive, holdFrame } });
+    create({ destination: rec.destination, settings: { ...(await loadSettings()), orientation: rec.orientation }, meta: rec.meta, restored: { startedAt: rec.startedAt, wentLive: rec.wentLive, holdFrame } });
     return { result: 'resumed', rec };
   }
 
