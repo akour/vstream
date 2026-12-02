@@ -33,6 +33,11 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
   let lastStatus = null;
   let lastSources = null;
   let lastProgram = null;
+  // The scenes as the studio windows last set them (the latest 'state' from any window). Every window
+  // follows it, and a window that (re)connects takes it instead of pushing its own, older copy:
+  // two windows with different copies used to flip the program between their scenes.
+  let lastState = null;
+  const STATE_INITIAL = '{"type":"state","initial":true,';
   /** What the engine's Chromium actually runs on the graphics chip ('enabled') or in software. */
   let gpu = null;
 
@@ -150,6 +155,7 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     engineWs = ws;
     sendWatchers();
     sendJson(ws, devicesMsg());
+    if (lastState) sendJson(ws, lastState); // a restarted engine picks up where the windows are
     ws.on('message', (data, isBinary) => {
       if (isBinary) {
         const buf = data;
@@ -184,6 +190,7 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
     if (lastStatus) sendJson(ws, lastStatus);
     if (lastSources) sendJson(ws, lastSources);
     if (lastProgram) ws.send(lastProgram, { binary: true });
+    if (lastState) sendJson(ws, lastState);
     sendJson(ws, devicesMsg());
     sendJson(ws, micOwnerMsg());
     sendWatchers();
@@ -199,6 +206,15 @@ export function createEngineHost({ baseUrl, onStopRequested }) {
           return;
         }
         if (t.startsWith('{"type":"mic"')) { micOwnerAt = Date.now(); setMicOwner(ws); return; } // "use this device's mic"
+        if (t.startsWith('{"type":"state"')) {
+          if (t.startsWith(STATE_INITIAL)) {
+            if (lastState) return sendJson(ws, lastState); // the windows already have newer scenes: follow them
+            lastState = '{"type":"state",' + t.slice(STATE_INITIAL.length);
+          } else lastState = t;
+          for (const c of controls) if (c !== ws) sendJson(c, lastState);
+          if (engineWs?.readyState === 1) engineWs.send(lastState);
+          return;
+        }
       }
       if (!engineWs || engineWs.readyState !== 1) {
         if (!isBinary && /"type":"start"/.test(String(data))) {

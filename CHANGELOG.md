@@ -13,6 +13,12 @@ The newest entry stays on top, written as `## <version> — <name> (<date>)`.
 
 
 
+
+## 0.28.2 — Windows stay in step (2026-12-02)
+
+- Fixed: the program flipping between scenes with the phone and the computer both open. Each window kept its own copy of the scenes and pushed it to the engine whenever it reconnected (the phone does that often), so the windows fought over the live scene.
+- The backend now keeps the latest scenes: every change from one window shows in the others, a window that reconnects takes the current scenes instead of pushing its old copy, and a restarted engine picks them up too.
+
 ## 0.28.1 — Fan Cards fit landscape (2026-11-29)
 
 - On a landscape stage the card machine, card and wall are sized to fit the height, so the machine is a banner again, not the whole top of the stream.

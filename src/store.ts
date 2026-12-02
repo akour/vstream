@@ -102,6 +102,7 @@ export async function loadProject() {
   try {
     const saved = (await (await fetch('/api/project')).json()) as Project | null;
     setState((s) => {
+      if (s.loaded) return isEngine() ? s : { ...s, mode: savedMode() }; // the scenes already came from the other windows (newer than the saved file)
       let project = saved?.scenes?.length ? saved : s.project;
       if (project.studioMode && !project.programScene) project = { ...project, programScene: cloneScene(findScene(project, project.liveSceneId)) };
       return { ...s, project, loaded: true, mode: isEngine() ? s.mode : savedMode() };

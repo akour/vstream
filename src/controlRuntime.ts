@@ -1,10 +1,10 @@
 import { playRemoteMonitor } from './audio';
-import { TAG_MONITOR, TAG_MONITOR_OPUS, connectControl, onControlBinary, onControlOpen, sendControl } from './control';
+import { TAG_MONITOR, TAG_MONITOR_OPUS, connectControl, onControlBinary, onControlOpen, onControl, sendControl } from './control';
 import { createOpusDecoder, type OpusDecoderHandle } from './opus';
 import { wireControlOutput } from './output';
 import { startRemote } from './remote';
 import { startRemoteCamSender } from './remoteCam';
-import { getState, subscribe } from './store';
+import { getState, setState, subscribe } from './store';
 
 /**
  * Studio window while the engine runs on the backend: every change to the
@@ -18,20 +18,42 @@ export function runControl() {
 
   let last: { project: unknown; transition: unknown; edit: string } | null = null;
   let timer: number | undefined;
-  const send = () => {
+  const remember = () => { const s = getState(); last = { project: s.project, transition: s.transition, edit: s.targetSceneId }; };
+  // initial: this window's first word after (re)connecting. The backend keeps the latest scenes and
+  // ignores it if it has them (sending those instead), so an old copy never overwrites newer edits.
+  const send = (initial = false) => {
     timer = undefined;
     const { project, transition } = getState();
-    last = { project, transition, edit: getState().targetSceneId };
+    remember();
     sendControl({
       type: 'state',
+      ...(initial ? { initial: true } : {}),
       project,
       transition: transition && { ...transition, elapsed: performance.now() - transition.start },
       editSceneId: getState().targetSceneId,
     });
   };
+  // Another window changed the scenes (or this one reconnected): follow them, without sending them back.
+  let adopting = false;
+  onControl((msg) => {
+    if (msg.type !== 'state' || !msg.project) return;
+    const t = msg.transition;
+    adopting = true;
+    setState((s) => ({
+      ...s,
+      loaded: true,
+      project: msg.project,
+      transition: t
+        ? (s.transition && s.transition.fromId === t.fromId && s.transition.toId === t.toId ? s.transition : { ...t, start: performance.now() - (t.elapsed || 0) })
+        : null,
+    }));
+    adopting = false;
+    remember();
+  });
   subscribe(() => {
     const { project, transition, loaded } = getState();
-    if (!loaded) return;
+    if (!loaded || adopting) return;
+    if (!last) return send(true); // just loaded: let the backend say whether newer scenes exist
     if (last && last.project === project && last.transition === transition && last.edit === getState().targetSceneId) return;
     // Transitions and scene switches go immediately; dragging sends at most ~30 updates a second.
     if (transition !== last?.transition) {
@@ -43,7 +65,7 @@ export function runControl() {
   const sendView = () => sendControl({ type: 'view', visible: document.visibilityState === 'visible' });
   document.addEventListener('visibilitychange', sendView);
   onControlOpen(() => {
-    if (getState().loaded) send();
+    if (getState().loaded) send(true);
     sendView();
   });
   let monitor: OpusDecoderHandle | null = null;
